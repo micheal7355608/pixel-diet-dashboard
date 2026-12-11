@@ -247,7 +247,7 @@
     o.push(g('lava', lv), g('lava2', lv2), g('bub', bub));
     // the winch and the explorer on a rope
     var wn = []; R(wn, 86, 140, 2, 18); R(wn, 96, 140, 2, 18); R(wn, 84, 138, 16, 2); R(wn, 90, 140, 4, 4, 'wheel');
-    o.push(g('winch', wn));
+    o.push('<g class="winchg">' + g('winch', wn) + '</g>');
     o.push('<rect class="rope" x="91.5" y="140" width="1" height="1"/>');
     var ex = [], bm = [];
     R(bm, 4, 4, 4, 3); R(bm, 6, 7, 6, 4); R(bm, 9, 11, 8, 5); R(bm, 12, 16, 10, 6);
@@ -285,16 +285,22 @@
     }
     if (made.orb) made.orb.setAttribute('transform', 'translate(' + (x0 + ox / s - 256).toFixed(1) + ' ' + (start + sh * (low ? 0.6 : 0.3) - 34).toFixed(1) + ')');
     if (made.shoot) made.shoot.setAttribute('transform', 'translate(' + (x0 + visW * 0.12).toFixed(1) + ' ' + (start + sh * 0.12).toFixed(1) + ')');
+    // explorer on the rope: hang it in the strip right of the panels, at the screen edge, so no panel covers it
+    var wk = document.querySelector('.px-week'), cr = hd ? hd.getBoundingClientRect().right : r.right - 40;
+    if (wk) cr = Math.max(cr, wk.getBoundingClientRect().right);
+    var gap = Math.max(0, r.right - cr - 4), ex = r.right - Math.max(10, Math.min(gap / 2, 60));
+    var tx = Math.round((x0 + (ex - r.left) / s) * 2) / 2;
     var ey = Math.min(BOT - 62, Math.max(139, cam + visH * 0.42));
-    if (made.ex) made.ex.setAttribute('transform', 'translate(92 ' + ey.toFixed(2) + ')');
-    if (made.rope) made.rope.setAttribute('height', Math.max(1, ey - 139).toFixed(2));
+    if (made.ex) made.ex.setAttribute('transform', 'translate(' + tx + ' ' + ey.toFixed(2) + ') scale(-1 1)');
+    if (made.winch) made.winch.setAttribute('transform', 'translate(' + (tx - 92) + ' 0)');
+    if (made.rope) { made.rope.setAttribute('x', tx - .5); made.rope.setAttribute('height', Math.max(1, ey - 139).toFixed(2)); }
     if (made.beam) made.beam.style.opacity = ey > 360 ? '1' : '0';
   }
 
   dash.draw('sky', {
     mount: function (el) {
       el.innerHTML = build();
-      var made = { svg: el.querySelector('svg'), layers: [], raf: 0, ex: el.querySelector('.explorer'), rope: el.querySelector('.rope'), beam: el.querySelector('.beam'), orb: el.querySelector('.orb'), shoot: el.querySelector('.shootg') };
+      var made = { svg: el.querySelector('svg'), layers: [], raf: 0, ex: el.querySelector('.explorer'), winch: el.querySelector('.winchg'), rope: el.querySelector('.rope'), beam: el.querySelector('.beam'), orb: el.querySelector('.orb'), shoot: el.querySelector('.shootg') };
       el.querySelectorAll('[data-k]').forEach(function (n) { made.layers.push({ g: n, k: +n.getAttribute('data-k') }); });
       made.on = function () { if (!made.raf) made.raf = requestAnimationFrame(function () { made.raf = 0; view(el, made); }); };
       document.addEventListener('scroll', made.on, true);
