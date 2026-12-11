@@ -5,10 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>像素风饮食作息看板 · Pixel Diet Dashboard</title>
 <meta name="description" content="一个像素游戏风格的饮食和睡眠记录看板，数据来自两张 CSV 表。">
-<link rel="stylesheet" href="css/style.css?v=6">
+<link rel="stylesheet" href="css/style.css?v=7">
+<link rel="stylesheet" href="css/play.css?v=7">
 <script src="vendor/d3.v7.min.js"></script>
-<script src="js/config.js?v=6"></script>
-<script src="js/dash.js?v=6"></script>
+<script src="js/config.js?v=7"></script>
+<script src="js/dash.js?v=7"></script>
 </head>
 <body>
 <div class="px">
@@ -20,6 +21,7 @@
       <h1 class="px-title" id="title">饮食作息 · 存档</h1>
       <p class="px-sub">每天三餐 + 睡眠，一点点变健康</p>
       <div class="px-lv" data-draw="level"></div>
+      <div class="px-bedbar" data-draw="bedbar"></div>
     </div>
     <div class="px-date" data-draw="daychip">—</div>
   </header>
@@ -36,6 +38,17 @@
     <div class="px-bar c-green"><b>☆ 今日任务</b><span data-draw="quest-count">—</span></div>
     <div class="px-body"><div class="px-quests" data-draw="quests"></div><p class="px-qnote">自己点勾，全部完成有烟花。勾选只存在这台设备上。</p></div>
   </section>
+
+  <div class="px-grid">
+    <section class="px-win" id="water">
+      <div class="px-bar c-blue"><b>≈ 喝水打卡</b><span data-draw="water-count">—</span></div>
+      <div class="px-body" data-draw="water"></div>
+    </section>
+    <section class="px-win" id="challenge">
+      <div class="px-bar c-pink"><b>♣ 每日挑战</b><span>完成 +15 XP</span></div>
+      <div class="px-body" data-draw="challenge"></div>
+    </section>
+  </div>
 
   <div class="px-grid">
     <section class="px-win" id="intake">
@@ -75,6 +88,17 @@
   </div>
 
   <div class="px-grid">
+    <section class="px-win" id="feed">
+      <div class="px-bar c-peach"><b>♨ 喂螃蟹</b><span>拖饭菜给它</span></div>
+      <div class="px-body" data-draw="feed"></div>
+    </section>
+    <section class="px-win" id="dig">
+      <div class="px-bar c-yellow"><b>⛏ 收藏柜</b><span data-draw="dig-count">—</span></div>
+      <div class="px-body" data-draw="dig"></div>
+    </section>
+  </div>
+
+  <div class="px-grid">
     <section class="px-win" id="review">
       <div class="px-bar c-orange"><b>※ 结算画面</b><span class="px-tabs"><button type="button" data-rv="week" aria-pressed="true">本周</button><button type="button" data-rv="month" aria-pressed="false">本月</button></span></div>
       <div class="px-body" data-draw="review"></div>
@@ -101,7 +125,8 @@
   </div>
 </div>
 
-<script src="js/scene.js?v=6"></script>
-<script src="js/app.js?v=6"></script>
+<script src="js/scene.js?v=7"></script>
+<script src="js/app.js?v=7"></script>
+<script src="js/play.js?v=7"></script>
 </body>
 </html>

@@ -1,0 +1,389 @@
+/*
+ * play.js — six little interactions on top of the dashboard:
+ *   喂螃蟹 (drag a meal onto the crab), 挖宝藏 + 收藏柜, 睡觉模式, 喝水打卡, 每日小挑战, 回看某一天.
+ * Needs window.PX_API from app.js. Everything you tick or fill here is stored on this device only.
+ */
+(function () {
+  const A = window.PX_API; if (!A) return;
+  const T = A.T, fmt = A.fmt, mk = A.mk;
+  const pad = (n) => String(n).padStart(2, '0');
+  const today = () => { const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
+  const addDays = (s, n) => { const d = A.D(s); d.setUTCDate(d.getUTCDate() + n); return A.iso(d); };
+  const md = (s) => (+s.slice(5, 7)) + '/' + (+s.slice(8));
+  const num = (v) => (v == null || v === '') ? NaN : Number(v);
+  const mem = window.PX_PMEM = window.PX_PMEM || {};
+  const lsGet = (k, def) => { try { const v = localStorage.getItem(k); if (v != null) return JSON.parse(v); } catch (e) {} return k in mem ? mem[k] : def; };
+  const lsSet = (k, v) => { mem[k] = v; try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+  const say = (t) => window.PX_SAY && window.PX_SAY(t);
+  const MEAL = window.PX_MEAL || {}, MC = window.PX_MC || {}, ORDER = window.PX_ORDER || [];
+  const ready = () => dash.data('daily').status === 'ok' && dash.data('meals').status === 'ok';
+  const MINE = ['feed', 'dig', 'dig-count', 'water', 'water-count', 'challenge', 'bedbar'];
+  window.PX_ALL = (window.PX_ALL || []).concat(MINE.filter(n => !(window.PX_ALL || []).includes(n)));
+  // panels here read both tables; draw again once both have arrived
+  let waitT = 0;
+  const waitData = () => { if (waitT) return; waitT = setTimeout(() => { waitT = 0; if (ready()) { MINE.forEach(n => dash.draw(n)); ['level', 'mascot'].forEach(n => dash.draw(n)); } else waitData(); }, 400); };
+  const reduced = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // draw a pixel picture from rows of letters; '.' is empty
+  const sprite = (grid, pal, cell, extra) => {
+    const w = grid[0].length * cell, h = grid.length * cell; let s = '';
+    grid.forEach((row, y) => [...row].forEach((ch, x) => { if (pal[ch]) s += `<rect x="${x * cell}" y="${y * cell}" width="${cell}" height="${cell}" fill="${pal[ch]}"/>`; }));
+    return `<svg viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${s}${extra || ''}</svg>`;
+  };
+  const burst = (x, y, cols) => {
+    if (reduced()) return;
+    const box = mk('div', 'px-dust'); cols = cols || ['#ffec27', '#ffa300', '#fff1e8', '#ab5236'];
+    for (let i = 0; i < 12; i++) {
+      const p = mk('i'); const a = i / 12 * Math.PI * 2, r = 24 + (i % 3) * 12;
+      p.style.left = x + 'px'; p.style.top = y + 'px'; p.style.background = cols[i % cols.length];
+      p.style.setProperty('--dx', Math.round(Math.cos(a) * r) + 'px'); p.style.setProperty('--dy', Math.round(Math.sin(a) * r) + 'px');
+      box.append(p);
+    }
+    document.body.append(box); setTimeout(() => box.remove(), 1100);
+  };
+  const center = (el) => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+
+  // ================= 1. 喂螃蟹 =================
+  const CRAB = {
+    idle: ['................', '................', '................', '...BBBBBBBBBB...', '...BBBBBBBBBB...', '...BBEBBBBEBB...', '...BBEBBBBEBB...', '.BBBBBBBBBBBBBB.', '.BBBPBBBBBBPBBB.', '...BBBBBBBBBB...', '...SSSSSSSSSS...', '....L.L..L.L....', '....L.L..L.L....'],
+    yum: ['................', '................', '................', '...BBBBBBBBBB...', '...BBBBBBBBBB...', '...BBEBBBBEBB...', '...BBEBBBBEBB...', '.BBBBBBBBBBBBBB.', '.BBBPBBMMBBPBBB.', '...BBBBMMBBBB...', '...SSSSSSSSSS...', '....L.L..L.L....', '....L.L..L.L....'],
+    over: ['.............W..', '............WW..', '..............W.', '...BBBBBBBBBB.W.', '..BBBBBBBBBBBB..', '..BBEEBBBBEEBB..', '..BBBBBBBBBBBB..', 'BBBBBBBBBBBBBBBB', 'BBBRBBBMMBBBRBBB', '.BBBBBBBBBBBBBB.', '..SSSSSSSSSSSS..', '....L.L..L.L....', '....L.L..L.L....'],
+    flex: ['.CC..........CC.', 'CCC....YY...CCC.', '.CC..........CC.', '..CBBBBBBBBBBC..', '...BBBBBBBBBB...', '...BBEBBBBEBB...', '...BBEBBBBEBB...', '...BBBBBBBBBB...', '...BPBBMMBBPB...', '...BBBBBBBBBB...', '...SSSSSSSSSS...', '....L.L..L.L....', '....L.L..L.L....'],
+    full: ['..Y..........Y..', '.YYY........YYY.', '..Y..........Y..', '...BBBBBBBBBB...', '...BBBBBBBBBB...', '...BEBEBBEBEB...', '...BBBBBBBBBB...', '.BBBBBBBBBBBBBB.', '.BBBPBBBBBBPBBB.', '...BBBMMMMBBB...', '...SSSSSSSSSS...', '....L.L..L.L....', '....L.L..L.L....']
+  };
+  const CPAL = { B: '#d97757', S: '#a8502f', L: '#a8502f', E: '#000', P: '#ff77a8', R: '#ff004d', M: '#7e2553', W: '#29adff', C: '#a8502f', Y: '#ffec27' };
+  const fedKey = (d) => 'px-fed-' + d;
+  let lastReact = null;
+  const mealsOf = (d) => A.mealRows().filter(r => String(r.date) === d).sort((a, b) => ORDER.indexOf(a.meal) - ORDER.indexOf(b.meal));
+  const feedSums = (d) => {
+    const fed = lsGet(fedKey(d), []); let k = 0, p = 0;
+    mealsOf(d).forEach(r => { if (fed.includes(r.meal)) { k += num(r.kcal) || 0; p += num(r.protein_g) || 0; } });
+    return { fed, k, p };
+  };
+  const moodOf = (s, all) => !s.fed.length ? 'idle' : s.k > T.kcalHi ? 'over' : s.p >= T.protein * 0.9 ? 'flex' : (all && s.k >= T.kcalLo) ? 'full' : 'yum';
+  const feedOne = (d, meal) => {
+    const before = feedSums(d); if (before.fed.includes(meal)) return;
+    lsSet(fedKey(d), before.fed.concat([meal]));
+    const s = feedSums(d), list = mealsOf(d), all = list.every(r => s.fed.includes(r.meal));
+    const r = list.find(x => x.meal === meal), k = num(r && r.kcal), left = T.kcalHi - s.k;
+    let m = 'yum', line;
+    if (s.k > T.kcalHi) { m = 'over'; line = `撑……撑到了！一共 ${fmt(s.k)} 千卡，超了 ${fmt(Math.round(s.k - T.kcalHi))}，冒汗中`; }
+    else if (before.p < T.protein * 0.9 && s.p >= T.protein * 0.9) { m = 'flex'; line = `蛋白质到 ${fmt(Math.round(s.p))} 克，够了！看我的大钳子`; }
+    else if (all && s.k >= T.kcalLo) { m = 'full'; line = `刚刚好，${fmt(s.k)} 千卡，吃饱了 ★`; }
+    else line = `好吃！这顿 ${isFinite(k) ? fmt(k) : '?'} 千卡，今天还能吃 ${fmt(Math.max(0, Math.round(left)))}`;
+    if (m !== 'over' && all && s.p < T.protein * 0.9) line += `。蛋白质还差 ${fmt(Math.round(T.protein - s.p))} 克`;
+    lastReact = m; dash.draw('feed'); say(line);
+  };
+  dash.draw('feed', (el) => {
+    el.replaceChildren(); if (!ready()) { waitData(); return; }
+    const d = A.selDate(); if (!d) { el.append(mk('p', 'px-empty', '还没有记录。')); return; }
+    const list = mealsOf(d), s = feedSums(d), all = list.length && list.every(r => s.fed.includes(r.meal));
+    const mood = lastReact || moodOf(s, all); lastReact = null;
+    const wrap = mk('div', 'px-feed');
+    const crab = mk('div', 'px-fcrab'); crab.dataset.r = mood; crab.dataset.drop = '1';
+    crab.innerHTML = sprite(CRAB[mood] || CRAB.idle, CPAL, 8);
+    crab.append(mk('small', null, list.length ? (all ? '这天的饭都喂完了' : '把饭菜拖到我身上') : '这天还没有饭菜'));
+    const right = mk('div');
+    const chips = mk('div', 'px-fchips');
+    if (!list.length) chips.append(mk('p', 'px-empty', '发三餐给我后，这里会出现能喂的饭菜。'));
+    list.forEach(r => {
+      const b = mk('button', 'px-fchip'); b.type = 'button';
+      const eaten = s.fed.includes(r.meal); b.dataset.eaten = eaten ? '1' : '0';
+      const ic = mk('i'); ic.style.background = MC[r.meal] || '#5f574f';
+      b.append(ic, document.createTextNode(MEAL[r.meal] || String(r.meal)), mk('small', null, (isFinite(num(r.kcal)) ? fmt(num(r.kcal)) : '?') + ' 千卡'));
+      b.setAttribute('aria-label', (eaten ? '已喂：' : '喂螃蟹吃') + (MEAL[r.meal] || r.meal));
+      if (eaten) b.disabled = true; else dragFeed(b, () => feedOne(d, r.meal));
+      chips.append(b);
+    });
+    right.append(chips);
+    const sum = mk('div', 'px-fsum');
+    sum.append(document.createTextNode('已喂 '), mk('b', null, fmt(s.k)), document.createTextNode(` / ${fmt(T.kcalHi)} 千卡 · 蛋白质 `), mk('b', null, fmt(Math.round(s.p))), document.createTextNode(` / ${fmt(T.protein)} 克`));
+    const bar = mk('div', 'px-fbar'); const N = 20, step = T.kcalHi * 1.25 / N;
+    for (let i = 0; i < N; i++) { const c = mk('i'); if (i < Math.round(s.k / step)) c.className = i * step >= T.kcalHi ? 'over' : 'on'; bar.append(c); }
+    sum.append(bar);
+    right.append(sum);
+    if (s.fed.length) { const row = mk('div', 'px-frow'); const rb = mk('button', 'px-pbtn ghost', '清空肚子重喂'); rb.type = 'button'; rb.onclick = () => { lsSet(fedKey(d), []); dash.draw('feed'); say('肚子空空，再喂一遍吧'); }; row.append(rb); right.append(row); }
+    wrap.append(crab, right); el.append(wrap);
+  });
+  // drag a chip onto the feeding crab (or the crab at the top); a plain tap feeds too
+  function dragFeed(chip, onFeed) {
+    let st = null, ghost = null, skipClick = false;
+    const zones = () => [...document.querySelectorAll('[data-drop="1"], .px-pet')];
+    const over = (x, y) => zones().find(z => { const r = z.getBoundingClientRect(); return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; });
+    const hot = (z) => document.querySelectorAll('[data-drop="1"]').forEach(n => n.classList.toggle('hot', n === z));
+    chip.addEventListener('pointerdown', (e) => { if (e.button) return; st = { x: e.clientX, y: e.clientY, id: e.pointerId }; try { chip.setPointerCapture(e.pointerId); } catch (_) {} });
+    chip.addEventListener('pointermove', (e) => {
+      if (!st || e.pointerId !== st.id) return;
+      if (!ghost && Math.hypot(e.clientX - st.x, e.clientY - st.y) > 6) { ghost = chip.cloneNode(true); ghost.classList.add('px-fghost'); document.body.append(ghost); }
+      if (ghost) { ghost.style.left = e.clientX + 'px'; ghost.style.top = e.clientY + 'px'; hot(over(e.clientX, e.clientY)); }
+    });
+    const end = (e, cancel) => {
+      if (!st) return; const g = ghost; st = null; ghost = null;
+      if (!g) return; g.remove(); hot(null); skipClick = true; setTimeout(() => { skipClick = false; }, 0);
+      if (!cancel && over(e.clientX, e.clientY)) onFeed(); else say('拖到螃蟹身上它才吃得到哦');
+    };
+    chip.addEventListener('pointerup', (e) => end(e, false));
+    chip.addEventListener('pointercancel', (e) => end(e, true));
+    chip.addEventListener('click', () => { if (!skipClick) onFeed(); });
+  }
+
+  // ================= 2. 挖宝藏 + 收藏柜 =================
+  const SH = {
+    coin: ['..XXXX..', '.XYYYYX.', 'XYYXXYYX', 'XYXYYXYX', 'XYXYYXYX', 'XYYXXYYX', '.XYYYYX.', '..XXXX..'],
+    pot: ['..XXXX..', '...YY...', '..XYYX..', '.XYYYYX.', 'XYYZZYYX', 'XYYYYYYX', '.XYYYYX.', '..XXXX..'],
+    fish: ['........', 'Y.....Y.', 'YY.Y.YYY', 'YYYYYYXY', 'YY.Y.YYY', 'Y.....Y.', '........', '........'],
+    shell: ['..YYYY..', '.YXXXXY.', 'YX.YY.XY', 'YXY..YXY', 'YXY.XYXY', 'YX.YY.XY', '.YXXXXY.', '..YYYY..'],
+    bug: ['...YY...', '..YXXY..', '.YXYYXY.', 'YYXYYXYY', '.YXYYXY.', 'YYXYYXYY', '.YXYYXY.', '..Y..Y..'],
+    drop: ['...Y....', '..YYY...', '.YYXYY..', '.YXZXY..', 'YYXXXYY.', 'YYYXYYY.', '.YYYYY..', '..YYY...'],
+    rock: ['........', '..XXXX..', '.XYZYYX.', 'XYYYYZYX', 'XYZYYYYX', 'XYYYZYYX', '.XXXXXX.', '........'],
+    nug: ['........', '...ZY...', '..YYYY..', '.YZYYYY.', 'YYYYXYYY', 'YYXYYYYX', '.YYYYYX.', '..XXXX..'],
+    tooth: ['.YYYYY..', 'YZYYYYY.', 'YYYYYYY.', '.YYYYY..', '.YYYYY..', '..YYYY..', '..YYY...', '...Y....'],
+    gem: ['........', '.XXXXXX.', 'XZYYYYYX', 'XYYYYYYX', '.XYYYYX.', '..XYYX..', '...XX...', '........'],
+    crys: ['...Z....', '..ZY..Z.', '..YY.ZY.', 'Z.YY.YY.', 'ZYYYXYY.', 'YYXYYYYY', 'XXXXXXXX', '........'],
+    mush: ['..YYYY..', '.YZYYZY.', 'YYYYYYYY', 'YZYYYYZY', '...XX...', '...XX...', '..XXXX..', '........'],
+    met: ['Z.......', '.Z......', '..Z.YY..', '...YXYY.', '..YYYYXY', '..YXYYYY', '...YYXY.', '....YY..'],
+    dia: ['........', '.XYYYYX.', 'XYZYYYYX', 'YYYYYYYY', '.YYYYYY.', '..YYYY..', '...YY...', '........']
+  };
+  const ITEMS = [
+    ['古铜钱', 'coin', '#ab5236', '#ffa300', '#ffec27', '表土', '不知道谁掉的，至少一百年了'],
+    ['小陶罐', 'pot', '#7e2553', '#e0b088', '#ab5236', '表土', '里面装着一粒很老的种子'],
+    ['鱼骨化石', 'fish', '#5f574f', '#fff1e8', '#c2c3c7', '黏土', '这里以前是一片海'],
+    ['菊石', 'shell', '#ab5236', '#ffccaa', '#fff1e8', '黏土', '一圈一圈，像你一天天坚持'],
+    ['三叶虫', 'bug', '#5f574f', '#c2c3c7', '#fff1e8', '黏土', '活了三亿年的老前辈'],
+    ['琥珀', 'drop', '#ab5236', '#ffa300', '#ffec27', '黏土', '里面封着一只小飞虫'],
+    ['铁矿石', 'rock', '#1d2b53', '#c2c3c7', '#fff1e8', '岩层', '沉甸甸的，补铁（不能吃）'],
+    ['金块', 'nug', '#ab5236', '#ffec27', '#fff1e8', '岩层', '闪闪发光，跟你今天一样'],
+    ['恐龙牙', 'tooth', '#5f574f', '#fff1e8', '#ffccaa', '岩层', '它也爱吃肉，蛋白质大户'],
+    ['翡翠', 'gem', '#065f3a', '#00e436', '#c7f0ff', '岩层', '绿油油的，像一盘青菜'],
+    ['蓝宝石', 'gem', '#1d2b53', '#29adff', '#c7f0ff', '晶洞', '在晶洞里发着蓝光'],
+    ['紫水晶', 'crys', '#26356a', '#b69cff', '#fff1e8', '晶洞', '据说放床头睡得更香'],
+    ['粉晶', 'crys', '#7e2553', '#ff77a8', '#fff1e8', '晶洞', '粉粉的，心情会变好'],
+    ['发光蘑菇', 'mush', '#5f574f', '#00e4b0', '#fff1e8', '晶洞', '只能看，不能吃'],
+    ['红宝石', 'gem', '#7e2553', '#ff004d', '#ffccaa', '熔岩边', '靠近熔岩才有，烫手'],
+    ['黑曜石', 'rock', '#000', '#3b3540', '#83769c', '熔岩边', '火山凝成的玻璃'],
+    ['陨石', 'met', '#3b3540', '#5f574f', '#ffa300', '熔岩边', '从天上掉下来，一路挖到这'],
+    ['钻石', 'dia', '#29adff', '#c7f0ff', '#fff1e8', '熔岩边', '最深处的宝贝，坚持的奖励']
+  ];
+  const itemSvg = (it) => sprite(SH[it[1]], { X: it[2], Y: it[3], Z: it[4] }, 4);
+  const digStats = () => { const fl = A.dayFlags(); const earned = fl.filter(f => f.inK).length; const dug = Math.min(lsGet('px-dug', 0) || 0, earned); return { earned, dug, left: earned - dug }; };
+  let popIdx = -1;
+  const doDig = (from) => {
+    const s = digStats();
+    if (s.left <= 0) { say(s.earned ? '宝物都挖完啦，再达标一天，地底会再埋一件' : '热量达标一天，地底就会埋下一件宝物'); return; }
+    const idx = s.dug, it = ITEMS[idx % ITEMS.length], round = Math.floor(idx / ITEMS.length);
+    lsSet('px-dug', s.dug + 1); popIdx = idx % ITEMS.length;
+    const ex = document.querySelector('.px-sky .explorer .sway');
+    const p = ex && ex.getBoundingClientRect().width ? center(ex) : from ? center(from) : null;
+    if (p) burst(p[0], p[1]);
+    dash.draw('dig'); dash.draw('dig-count');
+    say(`挖到了「${it[0]}」！${round ? '又一个，收藏柜里已经有 ' + (round + 1) + ' 个了' : it[6]}（${it[5]}层）`);
+  };
+  dash.draw('dig-count', (el) => { if (!ready()) { el.textContent = '—'; return; } const s = digStats(); el.textContent = `${s.dug} 件 · 可挖 ${s.left}`; });
+  dash.draw('dig', (el) => {
+    el.replaceChildren(); if (!ready()) { waitData(); return; }
+    const s = digStats();
+    const head = mk('div', 'px-dighead');
+    head.append(mk('span', null, s.earned ? `达标 ${s.earned} 天，埋了 ${s.earned} 件宝物。` + (s.left ? `还有 ${s.left} 件等你挖。` : '都挖出来了。') : '热量达标一天，地底就埋下一件宝物。'));
+    const b = mk('button', 'px-pbtn', s.left ? '⛏ 派小人下去挖' : '达标一天再来'); b.type = 'button'; b.disabled = !s.left;
+    b.onclick = () => doDig(b); head.append(b); el.append(head);
+    const shelf = mk('div', 'px-shelf');
+    const counts = ITEMS.map((_, i) => s.dug > i ? Math.floor((s.dug - 1 - i) / ITEMS.length) + 1 : 0);
+    ITEMS.forEach((it, i) => {
+      const got = counts[i] > 0, nextUp = !got && i === s.dug % ITEMS.length && s.left > 0;
+      const sl = mk('button', 'px-slot'); sl.type = 'button';
+      sl.dataset.s = got ? 'got' : nextUp ? 'ready' : 'lock';
+      if (got) { sl.innerHTML = itemSvg(it); sl.append(document.createTextNode(it[0]), mk('small', null, it[5])); if (counts[i] > 1) sl.append(mk('span', 'n', '×' + counts[i])); sl.onclick = () => say(`「${it[0]}」：${it[6]}`); }
+      else if (nextUp) { sl.append(mk('span', null, '？'), mk('small', null, '点我挖')); sl.style.fontSize = '20px'; sl.onclick = () => doDig(sl); }
+      else { sl.append(mk('span', null, '🔒'), mk('small', null, it[5] + '层')); sl.disabled = true; }
+      sl.setAttribute('aria-label', got ? it[0] + '，已收藏' : nextUp ? '下一件宝物，点一下挖出来' : '还没解锁，' + it[5] + '层');
+      if (got && i === popIdx) sl.classList.add('pop');
+      shelf.append(sl);
+    });
+    popIdx = -1; el.append(shelf);
+    el.append(mk('p', 'px-phint', '每个热量达标的一天，地底多埋一件，越往后埋得越深。点天上垂下来的小人也能挖。收藏只存在这台设备上。'));
+  });
+  // a tap target over the explorer on the rope (only where it sits in the empty edge, so it covers no panel)
+  const digBtn = mk('button', 'px-digbtn'); digBtn.type = 'button'; digBtn.hidden = true; digBtn.setAttribute('aria-label', '点小人，派他下去挖宝');
+  digBtn.onclick = () => doDig(digBtn);
+  document.body.append(digBtn);
+  let digRaf = 0;
+  const placeDig = () => {
+    digRaf = 0; const ex = document.querySelector('.px-sky .explorer .sway');
+    if (!ex) { digBtn.hidden = true; return; }
+    const r = ex.getBoundingClientRect();
+    let edge = 0; document.querySelectorAll('.px-win,.px-top').forEach(w => { edge = Math.max(edge, w.getBoundingClientRect().right); });
+    const room = window.innerWidth - edge - 2;
+    if (!r.width || room < 18 || r.bottom < 0 || r.top > window.innerHeight) { digBtn.hidden = true; return; }
+    const w = Math.min(44, room), h = Math.max(40, r.height + 16);
+    const cx = Math.min(Math.max(r.left + r.width / 2, edge + 2 + w / 2), window.innerWidth - w / 2);
+    digBtn.style.left = (cx - w / 2) + 'px'; digBtn.style.top = (r.top + r.height / 2 - h / 2) + 'px'; digBtn.style.width = w + 'px'; digBtn.style.height = h + 'px';
+    digBtn.hidden = false;
+  };
+  const queueDig = () => { if (!digRaf) digRaf = requestAnimationFrame(placeDig); };
+  document.addEventListener('scroll', queueDig, true); window.addEventListener('resize', queueDig); setInterval(queueDig, 1500); setTimeout(queueDig, 300);
+
+  // ================= 3. 睡觉模式 =================
+  const hm = (h) => { const t = Math.round(h * 60) % 1440; return pad(Math.floor(t / 60)) + ':' + pad(t % 60); };
+  const planFor = (night) => {
+    let p = null; (window.PX_SLEEP_PLAN || []).forEach(x => { if (night >= x[0]) p = x; });
+    if (p) return { out: p[1], wake: p[2] };
+    return { out: hm(T.bed != null ? T.bed : 23.5), wake: hm(T.wake != null ? T.wake : 7.5) };
+  };
+  const toM = (s, after) => { const m = /^(\d{1,2}):(\d{2})/.exec(s); let v = +m[1] * 60 + (+m[2]); if (v < 720 || after) v += 1440; return v; };
+  const bedNow = () => {
+    const n = new Date(), h = n.getHours(), mins = n.getMinutes();
+    const ds = today(); const night = h < 12 ? addDays(ds, -1) : ds; const p = planFor(night);
+    const out = toM(p.out), wake = toM(p.wake, true), phone = out - 30, now = (h < 12 ? h + 24 : h) * 60 + mins;
+    let mode = null;
+    if (now >= phone - 60 && now < phone) mode = 'soon';
+    else if (now >= phone && now < out) mode = 'phone';
+    else if (now >= out && now < Math.min(wake, out + 300)) mode = 'late';
+    if (window.PX_BED_FORCE !== undefined) mode = window.PX_BED_FORCE;
+    return { mode, out: p.out, wake: p.wake, phoneAt: hm(phone / 60), toPhone: phone - now, toOut: out - now, pastOut: now - out };
+  };
+  const short = (m) => m >= 60 ? Math.floor(m / 60) + '时' + pad(m % 60) + '分' : m + '分';
+  const dur = (m) => m >= 60 ? Math.floor(m / 60) + ' 小时' + (m % 60 ? ' ' + (m % 60) + ' 分' : '') : m + ' 分钟';
+  let pokeI = 0;
+  window.PX_BED = {
+    mode: () => { const b = bedNow(); return b.mode === 'phone' || b.mode === 'late' ? b.mode : null; },
+    line: () => { const b = bedNow(); return b.mode === 'late' ? `过了熄灯时间 ${dur(Math.max(1, b.pastOut))}，我都睡了，你也快去` : `放手机时间到了，${b.out} 熄灯，还有 ${dur(Math.max(1, b.toOut))}`; },
+    // a little nightcap on the crab's head
+    cap: (svg) => { if (!svg) return; const NS = 'http://www.w3.org/2000/svg'; [[3, 0, 8, 1, '#29adff'], [11, 0, 1, 1, '#29adff'], [12, 0.5, 1, 1, '#fff1e8'], [2, 1, 10, 0.4, '#fff1e8']].forEach(([x, y, w, h, c]) => { const r = document.createElementNS(NS, 'rect'); r.setAttribute('x', x * 8); r.setAttribute('y', y * 8); r.setAttribute('width', w * 8); r.setAttribute('height', h * 8); r.style.fill = c; svg.append(r); }); },
+    poke: () => {
+      const b = bedNow(); if (b.mode !== 'phone' && b.mode !== 'late') return false;
+      const L = b.mode === 'late'
+        ? ['我都睡着了，你怎么还醒着', `明早 ${b.wake} 照常起，别赖床`, '眼睛闭上，数螃蟹：一只、两只……', '今晚睡晚了不要紧，明早按时起就行']
+        : ['手机放远一点，我先钻被窝了', `明早 ${b.wake} 起，现在睡刚刚好`, '短视频明天还在，觉错过了就补不回来', `还有 ${dur(Math.max(1, b.toOut))} 熄灯，先去刷牙`];
+      say(L[(pokeI++) % L.length]); return true;
+    }
+  };
+  let lastMode;
+  const applyBed = () => {
+    const b = bedNow(), on = b.mode === 'phone' || b.mode === 'late';
+    const root = document.querySelector('.px'); if (root) root.classList.toggle('px-bed', on);
+    let veil = document.querySelector('.px-veil'); if (!veil) { veil = mk('div', 'px-veil'); veil.setAttribute('aria-hidden', 'true'); document.body.append(veil); }
+    veil.hidden = !on;
+    if (b.mode !== lastMode) { lastMode = b.mode; dash.draw('mascot'); }
+    dash.draw('bedbar');
+  };
+  dash.draw('bedbar', (el) => {
+    el.replaceChildren(); const b = bedNow(); if (!b.mode) return;
+    const c = mk('button', 'px-bedchip'); c.type = 'button'; c.dataset.m = b.mode;
+    if (b.mode === 'soon') c.append(document.createTextNode('☾ 离放手机还有'), mk('b', null, short(Math.max(1, b.toPhone))));
+    else if (b.mode === 'phone') c.append(document.createTextNode('☾ 熄灯倒计时'), mk('b', null, pad(Math.floor(Math.max(0, b.toOut) / 60)) + ':' + pad(Math.max(0, b.toOut) % 60)));
+    else c.append(document.createTextNode('☾ 已过熄灯'), mk('b', null, short(Math.max(1, b.pastOut))));
+    c.setAttribute('aria-label', b.mode === 'soon' ? `${b.phoneAt} 放手机，${b.out} 熄灯` : `今晚 ${b.out} 熄灯，明早 ${b.wake} 起`);
+    c.onclick = () => { if (!window.PX_BED.poke()) say(`今晚 ${b.phoneAt} 放手机，${b.out} 熄灯，明早 ${b.wake} 起`); };
+    el.append(c);
+  });
+  applyBed(); setInterval(applyBed, 20 * 1000);
+
+  // ================= 4. 喝水打卡 =================
+  const CUPS = 8, wKey = (d) => 'px-water-' + d;
+  const cupSvg = (on) => sprite(['X......X', 'XWWWWWWX', 'XWWWWWWX', '.XWWWWX.', '.XWWWWX.', '.XWWWWX.', '..XXXX..'].map((r, i) => on ? r.replace(/W/g, i === 1 ? 'S' : 'W') : r.replace(/W/g, 'E')), { X: '#1d2b53', W: '#29adff', S: '#c7f0ff', E: '#fff' }, 4);
+  const setWater = (n) => {
+    const d = today(), was = lsGet(wKey(d), 0) || 0; n = Math.max(0, Math.min(CUPS, n)); lsSet(wKey(d), n);
+    dash.draw('water'); dash.draw('water-count');
+    if (n === CUPS && was < CUPS) {
+      const q = A.qGet(d); if (!q.water) { q.water = true; A.qSet(d, q); dash.draw('quests'); dash.draw('quest-count'); }
+      const cups = document.querySelector('.px-cups'); if (cups) cups.classList.add('full');
+      say('8 杯喝满！今日任务的喝水已经帮你勾上了');
+    } else if (n > was) say(n >= 6 ? `第 ${n} 杯，快满了` : n === 1 ? '第一杯，好的开始' : `第 ${n} 杯，还差 ${CUPS - n} 杯`);
+  };
+  dash.draw('water-count', (el) => { el.textContent = `${lsGet(wKey(today()), 0) || 0}/${CUPS} 杯`; });
+  dash.draw('water', (el) => {
+    el.replaceChildren(); const n = lsGet(wKey(today()), 0) || 0;
+    const row = mk('div', 'px-cups'); row.setAttribute('role', 'group'); row.setAttribute('aria-label', `今天喝了 ${n} 杯水`);
+    for (let i = 0; i < CUPS; i++) {
+      const b = mk('button', 'px-cup'); b.type = 'button'; b.innerHTML = cupSvg(i < n);
+      b.setAttribute('aria-label', i < n ? `第 ${i + 1} 杯已喝，点一下撤回到 ${i} 杯` : `喝到第 ${i + 1} 杯`);
+      b.onclick = () => setWater(i < n ? i : i + 1); row.append(b);
+    }
+    const info = mk('div', 'px-wrow'); const t = mk('span'); t.append(document.createTextNode('今天 '), mk('b', null, String(n)), document.createTextNode(` / ${CUPS} 杯`));
+    const add = mk('button', 'px-pbtn', n >= CUPS ? '喝满了 ★' : '+1 杯'); add.type = 'button'; add.disabled = n >= CUPS; add.onclick = () => setWater(n + 1);
+    info.append(t, add);
+    el.append(row, info, mk('p', 'px-phint', '一杯约 250 毫升。点杯子加减，喝满 8 杯会自动勾上今日任务的喝水。'));
+  });
+
+  // ================= 5. 每日小挑战 =================
+  const CARDS = [
+    ['早饭加一个鸡蛋', '多 6 克蛋白质，上午不容易饿'],
+    ['晚饭先吃一碗青菜', '先吃菜再吃饭，主食自然少一点'],
+    ['今天不喝含糖饮料', '奶茶、可乐换成水或无糖茶'],
+    ['午饭后散步 15 分钟', '帮血糖平稳，也顺便晒太阳'],
+    ['每餐七八分饱就停', '放下筷子前问自己：还饿吗'],
+    ['主食换一半粗粮', '玉米、红薯、杂粮饭都算'],
+    ['加餐选水果或酸奶', '不选饼干和薯片'],
+    ['今天吃一份鱼或豆腐', '优质蛋白，脂肪也不高'],
+    ['起床 30 分钟内晒太阳', '帮生物钟往前拨'],
+    ['下午 2 点后不喝咖啡', '奶茶和浓茶也算'],
+    ['晚饭后不再吃零食', '饿了就喝杯牛奶'],
+    ['吃饭时放下手机', '细嚼慢咽，吃够 15 分钟'],
+    ['今天走够 8000 步', '饭后走走最容易凑够'],
+    ['睡前 30 分钟不刷短视频', '换成听歌或看几页书'],
+    ['喝一杯牛奶或豆浆', '补蛋白质也补钙'],
+    ['午睡不超过 20 分钟', '睡久了晚上更难睡着'],
+    ['做 10 分钟拉伸', '肩颈和腰背，坐久了最需要'],
+    ['外卖选清蒸、白灼', '不选油炸和红烧'],
+    ['每坐 1 小时起来走 2 分钟', '倒杯水、上个厕所都算'],
+    ['今天吃够两拳蔬菜', '午饭、晚饭各一拳']
+  ];
+  const XP_CARD = 15, cKey = (d) => 'px-chal-' + d;
+  const cardOf = (d) => { let h = 7; for (const ch of d) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return CARDS[h % CARDS.length]; };
+  window.PX_BONUS_XP = () => {
+    const seen = new Set(); let n = 0;
+    try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.indexOf('px-chal-') === 0) seen.add(k); } } catch (e) {}
+    Object.keys(mem).forEach(k => { if (k.indexOf('px-chal-') === 0) seen.add(k); });
+    seen.forEach(k => { const v = lsGet(k, null); if (v && v.done) n++; });
+    return n * XP_CARD;
+  };
+  dash.draw('challenge', (el) => {
+    el.replaceChildren(); const d = today(), st = lsGet(cKey(d), {}) || {}, c = cardOf(d);
+    const box = mk('div', 'px-card');
+    const art = mk('button', 'px-cardart', st.open ? (st.done ? '★' : '!') : '?'); art.type = 'button'; art.dataset.open = st.open ? '1' : '0';
+    art.setAttribute('aria-label', st.open ? '今天的卡：' + c[0] : '点一下翻开今天的挑战卡');
+    const txt = mk('div');
+    if (!st.open) {
+      txt.append(mk('h3', null, '今天的卡还盖着'), mk('p', null, `翻开看看今天的小挑战，完成了拿 ${XP_CARD} 经验。`));
+      const open = () => { lsSet(cKey(d), { open: true }); dash.draw('challenge'); const a = el.querySelector('.px-cardart'); if (a && !reduced()) a.classList.add('flip'); say('今天的挑战：' + c[0]); };
+      art.onclick = open; const b = mk('button', 'px-pbtn', '翻开'); b.type = 'button'; b.onclick = open; txt.append(b);
+    } else {
+      txt.append(mk('h3', null, c[0]), mk('p', null, c[1]));
+      if (st.done) txt.append(mk('span', 'done', `✓ 完成 +${XP_CARD} XP`));
+      else {
+        const b = mk('button', 'px-pbtn', '我做到了'); b.type = 'button';
+        b.onclick = () => { lsSet(cKey(d), { open: true, done: true }); dash.draw('challenge'); dash.draw('level'); burst(...center(b), ['#00e436', '#ffec27', '#29adff', '#ff77a8']); say(`挑战完成！经验 +${XP_CARD}`); };
+        txt.append(b);
+      }
+      art.onclick = () => say('今天的挑战：' + c[0] + '。' + c[1]);
+    }
+    box.append(art, txt); el.append(box);
+    el.append(mk('p', 'px-phint', '每天一张，明天换新的。完成记录只存在这台设备上。'));
+  });
+
+  // ================= 6. 回看某一天 =================
+  window.PX_RECAP = (ds) => {
+    const r = A.rows().find(x => String(x.date) === ds); if (!r) return md(ds) + '：这天没有记录。';
+    const f = A.dayFlags().find(x => x.date === ds) || {}, k = num(r.kcal), p = num(r.protein_g);
+    let a = md(ds) + '：';
+    if (!isFinite(k)) a += '这天只记了睡眠。';
+    else if (!f.closed) a += `目前 ${fmt(k)} 千卡，这天还没吃完。`;
+    else if (k > T.kcalHi) a += `吃了 ${fmt(k)} 千卡，超了 ${fmt(Math.round(k - T.kcalHi))}。`;
+    else if (k < T.kcalLo) a += `吃了 ${fmt(k)} 千卡，比目标少一点。`;
+    else a += `${fmt(k)} 千卡，正好在目标里。`;
+    const ms = A.mealRows().filter(m => String(m.date) === ds && isFinite(num(m.protein_g)));
+    if (isFinite(k) && f.closed && isFinite(p)) {
+      const best = ms.slice().sort((x, y) => num(y.protein_g) - num(x.protein_g))[0];
+      const bit = best ? `${MEAL[best.meal] || best.meal}的蛋白质最多（${fmt(num(best.protein_g))} 克）` : '';
+      a += p >= T.protein * 0.9 ? (bit ? bit + '，全天够了。' : '蛋白质够了。') : (bit ? bit + '，' : '') + `全天还差 ${fmt(Math.round(T.protein - p))} 克蛋白质。`;
+    }
+    const b = A.toH(r.bedtime, false);
+    if (isFinite(b)) {
+      const tgt = A.toH(planFor(addDays(ds, -1)).out, false), late = Math.round((b - tgt) * 60);
+      a += late > 15 ? ` 前一晚 ${r.bedtime} 才睡，比计划晚了 ${dur(late)}。` : ` 前一晚 ${r.bedtime} 睡，准时。`;
+    }
+    return a;
+  };
+
+  ['feed', 'dig', 'dig-count'].forEach(n => dash.draw(n));
+})();

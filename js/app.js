@@ -42,6 +42,8 @@ window.PX_REDRAW = () => window.PX_ALL.forEach(n => dash.draw(n));
     if (isFinite(k) && k > T.kcalHi) { mood = 'over'; say = '超了 ' + fmt(Math.round(k - T.kcalHi)) + ' 千卡！明天收一收'; }
     else if (late) { mood = 'sleepy'; say = '昨晚又熬夜了……' + (isFinite(k) ? (k < T.kcalLo ? '今天还能吃 ' + fmt(Math.round(T.kcalHi - k)) + ' 千卡' : '饮食达标了！') : '今晚早点睡'); }
     else if (isFinite(k)) { mood = 'happy'; say = k < T.kcalLo ? '还能吃 ' + fmt(Math.round(T.kcalHi - k)) + ' 千卡，蛋白质优先！' : '今天达标啦！'; }
+    const BEDM = window.PX_BED ? window.PX_BED.mode() : null;
+    if (BEDM) { mood = 'sleepy'; say = window.PX_BED.line(); }
     el.dataset.mood = mood;
     const G = mood === 'sleepy'
       ? ['..BBBBBBBBBB..', '..BBBBBBBBBB..', '..BBBBBBBBBB..', '..BEEBBBBEEB..', 'BBBBBBBBBBBBBB', 'BBBBBBBBBBBBBB', '..BBBBBBBBBB..', '..SSSSSSSSSS..', '...L.L..L.L...', '...L.L..L.L...']
@@ -54,6 +56,7 @@ window.PX_REDRAW = () => window.PX_ALL.forEach(n => dash.draw(n));
     if (mood === 'over') [[14, 0], [14, 1], [15, 1]].forEach(([x, y]) => svg.append('rect').attr('x', x * c).attr('y', y * c + 4).attr('width', c).attr('height', c).style('fill', '#29adff'));
     if (mood === 'sleepy') { svg.append('text').attr('x', 13 * c).attr('y', 2 * c).style('font-size', '16px').style('fill', '#fff1e8').text('Z'); svg.append('text').attr('x', 15 * c - 2).attr('y', c).style('font-size', '13px').style('fill', '#fff1e8').text('z'); }
     el.append(mk('div', 'px-say', say));
+    if (BEDM) window.PX_BED.cap(svg.node());
     el.tabIndex = 0; el.setAttribute('role', 'button'); el.setAttribute('aria-label', '戳一下小螃蟹');
     const LINES = mood === 'over'
       ? ['别慌，一天超了不要紧，看一周的平均', '明天主食减一半，油炸先停一停', '多走两千步，能抵掉一点点']
@@ -62,6 +65,7 @@ window.PX_REDRAW = () => window.PX_ALL.forEach(n => dash.draw(n));
       : ['今天也要把蛋白质吃够！', '喝口水吧，渴和饿容易搞混', '我是你的像素小螃蟹，负责盯你吃饭', '晚饭记得记上，我来结算', '起来走两圈，经验 +0（但身体会记得）'];
     const EGG = ['别戳啦！', '再戳我就……我就钻回壳里！', '……好吧你赢了，今天陪你一起控卡'];
     el.onclick = () => {
+      if (window.PX_BED && window.PX_BED.poke()) return;
       const P = window.PX_POKE = window.PX_POKE || { n: 0, t: 0, i: 0 };
       const now = Date.now(); P.n = now - P.t < 1500 ? P.n + 1 : 1; P.t = now;
       window.PX_SAY(P.n >= 4 ? EGG[Math.min(P.n - 4, EGG.length - 1)] : LINES[(P.i++) % LINES.length]);
@@ -141,12 +145,12 @@ window.PX_REDRAW = () => window.PX_ALL.forEach(n => dash.draw(n));
 
   dash.draw('level', (el) => {
     el.replaceChildren(); const fl = dayFlags(); if (!fl.length) return;
-    const xp = xpOf(fl), lv = Math.floor(xp / 100) + 1, inLv = xp % 100;
+    const xp = xpOf(fl) + (window.PX_BONUS_XP ? window.PX_BONUS_XP() : 0), lv = Math.floor(xp / 100) + 1, inLv = xp % 100;
     el.append(mk('span', 'px-lvtag', 'Lv.' + lv));
     const bar = mk('span', 'px-xp'); bar.setAttribute('role', 'img'); bar.setAttribute('aria-label', `经验 ${inLv}/100`);
     for (let i = 0; i < 10; i++) { const c = mk('i'); if (i < Math.floor(inLv / 10)) c.className = 'on'; bar.append(c); }
     el.append(bar, mk('span', 'px-lvname', LV[Math.min(lv - 1, LV.length - 1)] + ' · ' + inLv + '/100 XP'));
-    el.title = `经验来源：记录一天 +10，热量达标 +20，蛋白质达标 +10，${BED} 前睡 +15，睡够 ${T.sleep} 小时 +10`;
+    el.title = `经验来源：记录一天 +10，热量达标 +20，蛋白质达标 +10，${BED} 前睡 +15，睡够 ${T.sleep} 小时 +10，每日挑战 +15`;
   });
 
   const ACH = [
@@ -224,6 +228,8 @@ window.PX_REDRAW = () => window.PX_ALL.forEach(n => dash.draw(n));
   });
 
   // ---------- today's panels ----------
+  window.PX_API = { T, fmt, mk, D, iso, toH, rows, mealRows, latest, selDate, dayFlags, pick, qGet, qSet };
+
   dash.draw('tgt', (el) => { const v = T[el.dataset.k]; el.textContent = v == null ? '—' : fmt(v); });
   dash.draw('ideal', (el) => { el.textContent = `理想 ${BED}-${WAKE}`; });
 
@@ -248,7 +254,7 @@ window.PX_REDRAW = () => window.PX_ALL.forEach(n => dash.draw(n));
       if (isFinite(k)) st.style.color = k > T.kcalHi ? '#ff004d' : isOpen ? '#5f574f' : '#008751';
       b.append(mk('span', 'w', '一二三四五六日'[i]), mk('span', 'n', d.getUTCDate()), st);
       b.setAttribute('aria-label', `${d.getUTCMonth() + 1}月${d.getUTCDate()}日` + (isFinite(k) ? `，${k} 千卡` + (k > T.kcalHi ? '，超标' : isOpen ? '，还没结算' : '，达标') : r ? '，只有睡眠记录' : '，没有记录'));
-      if (r) b.addEventListener('click', () => pick(ds)); else b.disabled = true;
+      if (r) b.addEventListener('click', () => { pick(ds); if (window.PX_RECAP) window.PX_SAY(window.PX_RECAP(ds)); }); else b.disabled = true;
       el.append(b);
     }
   });
