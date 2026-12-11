@@ -275,6 +275,8 @@
     const ex = document.querySelector('.px-sky .explorer .sway');
     const p = ex && ex.getBoundingClientRect().width ? center(ex) : from ? center(from) : null;
     if (p) burst(p[0], p[1]);
+    const exg = document.querySelector('.px-sky .explorer');
+    if (exg && !reduced()) { exg.classList.remove('digging'); void exg.getBoundingClientRect(); exg.classList.add('digging'); setTimeout(() => exg.classList.remove('digging'), 1500); }
     dash.draw('dig'); dash.draw('dig-count');
     say(`挖到了「${it[0]}」！${round ? '又一个，收藏柜里已经有 ' + (round + 1) + ' 个了' : it[6]}（${it[5]}层）`);
   };

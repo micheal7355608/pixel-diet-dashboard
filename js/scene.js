@@ -262,6 +262,12 @@
     R(ex, -3, 6, 6, 4, 'skin'); R(ex, 0, 7, 1, 1, 'eye');
     R(ex, -3, 10, 6, 5, 'suit'); R(ex, -3, 10, 6, 1, 'strap'); R(ex, 3, 10, 1, 4, 'skin');
     R(ex, -3, 15, 2, 3, 'pant'); R(ex, 1, 15, 2, 3, 'pant'); R(ex, -4, 18, 3, 1, 'boot'); R(ex, 1, 18, 3, 1, 'boot');
+    // a pickaxe held in his free hand (handle from the hand, head on top), swings when he digs
+    var pk = [];
+    R(pk, 4, 12, 1, 2, 'pkh'); R(pk, 5, 11, 1, 1, 'pkh'); R(pk, 6, 10, 1, 1, 'pkh'); R(pk, 7, 9, 1, 1, 'pkh');
+    R(pk, 6, 7, 2, 1, 'pkm'); R(pk, 7, 8, 2, 1, 'pkm'); R(pk, 8, 9, 2, 1, 'pkm');
+    R(pk, 5, 6, 1, 1, 'pkt'); R(pk, 10, 10, 1, 1, 'pkt');
+    ex.push(g('pick', pk));
     o.push('<g class="explorer" transform="translate(92 140)">' + g('beam', bm) + g('sway', ex) + '</g>');
     return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice">' + o.join('') + '</svg>';
   }
