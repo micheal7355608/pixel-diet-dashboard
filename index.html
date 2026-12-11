@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>像素风饮食作息看板 · Pixel Diet Dashboard</title>
+<meta name="description" content="一个像素游戏风格的饮食和睡眠记录看板，数据来自两张 CSV 表。">
+<link rel="stylesheet" href="css/style.css">
+<script src="vendor/d3.v7.min.js"></script>
+<script src="js/config.js"></script>
+<script src="js/dash.js"></script>
+</head>
+<body>
+<div class="px">
+  <div class="px-sky t-day" data-draw="sky" aria-hidden="true"></div>
+
+  <header class="px-top" id="top">
+    <div class="px-pet" data-draw="mascot"></div>
+    <div style="flex:1;min-width:200px">
+      <h1 class="px-title" id="title">饮食作息 · 存档</h1>
+      <p class="px-sub">每天三餐 + 睡眠，一点点变健康</p>
+      <div class="px-lv" data-draw="level"></div>
+    </div>
+    <div class="px-date" data-draw="daychip">—</div>
+  </header>
+
+  <section class="px-win" id="week">
+    <div class="px-week">
+      <button type="button" class="px-wnav px-prev" aria-label="上一周">◀</button>
+      <div class="px-days" data-draw="week"></div>
+      <button type="button" class="px-wnav px-next" aria-label="下一周">▶</button>
+    </div>
+  </section>
+
+  <section class="px-win" id="quests">
+    <div class="px-bar c-green"><b>☆ 今日任务</b><span data-draw="quest-count">—</span></div>
+    <div class="px-body"><div class="px-quests" data-draw="quests"></div><p class="px-qnote">自己点勾，全部完成有烟花。勾选只存在这台设备上。</p></div>
+  </section>
+
+  <div class="px-grid">
+    <section class="px-win" id="intake">
+      <div class="px-bar c-orange"><b>■ 能量槽</b><span>目标 <span data-draw="tgt" data-k="kcalLo">—</span>-<span data-draw="tgt" data-k="kcalHi">—</span></span></div>
+      <div class="px-body">
+        <div class="px-hero"><div><span class="px-big" data-draw="mv" data-f="kcal">—</span><span class="px-unit">千卡</span></div><span class="px-chip" data-draw="chip" data-f="kcal" data-k="kcalHi" data-dir="max" data-u="千卡" data-s="none"></span></div>
+        <div class="px-meter" data-draw="meter" data-f="kcal" data-k="kcalHi" data-dir="max" data-c="#ffa300"></div>
+        <p class="px-note" data-draw="verdict"></p>
+      </div>
+    </section>
+
+    <section class="px-win" id="sleep">
+      <div class="px-bar c-lav"><b>◎ 存档点 · 回血</b><span>目标 <span data-draw="tgt" data-k="sleep">—</span> 小时</span></div>
+      <div class="px-body">
+        <div class="px-hero"><div class="px-big" data-draw="sleepdur">—</div><span class="px-chip" data-draw="sleepchip" data-s="none"></span></div>
+        <div class="px-sstats" data-draw="sstats"></div>
+        <div class="px-tl" data-draw="sleep-tl"></div>
+      </div>
+    </section>
+  </div>
+
+  <div class="px-grid">
+    <section class="px-win" id="macros">
+      <div class="px-bar c-green"><b>▲ 属性面板</b><span>白线 = 目标</span></div>
+      <div class="px-body">
+        <div class="px-mrow"><div class="px-mhead"><span><span class="px-mname" style="background:#008751">蛋白质</span><span class="px-mval"><span data-draw="mv" data-f="protein_g">—</span><i>/ <span data-draw="tgt" data-k="protein">—</span> 克</i></span></span><span class="px-chip" data-draw="chip" data-f="protein_g" data-k="protein" data-dir="min" data-u="克" data-s="none"></span></div><div class="px-meter" data-draw="meter" data-f="protein_g" data-k="protein" data-dir="min" data-c="#00e436"></div></div>
+        <div class="px-mrow"><div class="px-mhead"><span><span class="px-mname" style="background:#ab5236">脂肪</span><span class="px-mval"><span data-draw="mv" data-f="fat_g">—</span><i>/ <span data-draw="tgt" data-k="fat">—</span> 克</i></span></span><span class="px-chip" data-draw="chip" data-f="fat_g" data-k="fat" data-dir="max" data-u="克" data-s="none"></span></div><div class="px-meter" data-draw="meter" data-f="fat_g" data-k="fat" data-dir="max" data-c="#ffa300"></div></div>
+        <div class="px-mrow"><div class="px-mhead"><span><span class="px-mname" style="background:#1d2b53">碳水</span><span class="px-mval"><span data-draw="mv" data-f="carb_g">—</span><i>/ <span data-draw="tgt" data-k="carb">—</span> 克</i></span></span><span class="px-chip" data-draw="chip" data-f="carb_g" data-k="carb" data-dir="max" data-u="克" data-s="none"></span></div><div class="px-meter" data-draw="meter" data-f="carb_g" data-k="carb" data-dir="max" data-c="#29adff"></div></div>
+        <div class="px-key"><span><i style="background:#29adff"></i>目标以内</span><span><i style="background:#ff004d"></i>超出的格子</span><span><i style="background:#c2c3c7"></i>还没吃到</span></div>
+      </div>
+    </section>
+
+    <section class="px-win" id="meals">
+      <div class="px-bar c-blue"><b>◆ 道具栏</b><span>按照片估算</span></div>
+      <div class="px-body" data-draw="meal-list"></div>
+    </section>
+  </div>
+
+  <div class="px-grid">
+    <section class="px-win" id="review">
+      <div class="px-bar c-orange"><b>※ 结算画面</b><span class="px-tabs"><button type="button" data-rv="week" aria-pressed="true">本周</button><button type="button" data-rv="month" aria-pressed="false">本月</button></span></div>
+      <div class="px-body" data-draw="review"></div>
+    </section>
+
+    <section class="px-win" id="achv">
+      <div class="px-bar c-yellow"><b>★ 成就</b><span data-draw="achv-count">—</span></div>
+      <div class="px-body"><div class="px-achv" data-draw="achv"></div></div>
+    </section>
+  </div>
+
+  <h2 class="px-sec" id="trend-h">▶ 战绩回放 · 最近两周</h2>
+  <div class="px-grid">
+    <section class="px-win" id="kcal-trend">
+      <div class="px-bar c-pink"><b>每天热量</b><span>黄线 = <span data-draw="tgt" data-k="kcalHi">—</span> 上限</span></div>
+      <div class="px-body"><div class="px-chart" data-draw="kcal-chart"></div>
+      <div class="px-key"><span><i style="background:#00e436"></i>达标</span><span><i style="background:#ff004d"></i>超标</span></div></div>
+    </section>
+    <section class="px-win" id="sleep-trend">
+      <div class="px-bar c-peach"><b>每晚睡眠</b><span>一格 = 半小时</span></div>
+      <div class="px-body"><div class="px-chart" data-draw="sleep-chart"></div>
+      <div class="px-key"><span><i style="background:#83769c"></i>在睡觉</span><span><i style="background:#ffec27"></i><span data-draw="ideal">理想</span></span></div></div>
+    </section>
+  </div>
+</div>
+
+<script src="js/scene.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
