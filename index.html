@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>像素风饮食作息看板 · Pixel Diet Dashboard</title>
 <meta name="description" content="一个像素游戏风格的饮食和睡眠记录看板，数据来自两张 CSV 表。">
-<link rel="stylesheet" href="css/style.css?v=7">
-<link rel="stylesheet" href="css/play.css?v=7">
+<link rel="stylesheet" href="css/style.css?v=8">
+<link rel="stylesheet" href="css/play.css?v=8">
 <script src="vendor/d3.v7.min.js"></script>
-<script src="js/config.js?v=7"></script>
-<script src="js/dash.js?v=7"></script>
+<script src="js/config.js?v=8"></script>
+<script src="js/dash.js?v=8"></script>
 </head>
 <body>
 <div class="px">
@@ -42,11 +42,11 @@
   <div class="px-grid">
     <section class="px-win" id="water">
       <div class="px-bar c-blue"><b>≈ 喝水打卡</b><span data-draw="water-count">—</span></div>
-      <div class="px-body" data-draw="water"></div>
+      <div class="px-body" data-draw="water" data-source="checkins"></div>
     </section>
     <section class="px-win" id="challenge">
       <div class="px-bar c-pink"><b>♣ 每日挑战</b><span>完成 +15 XP</span></div>
-      <div class="px-body" data-draw="challenge"></div>
+      <div class="px-body" data-draw="challenge" data-source="checkins"></div>
     </section>
   </div>
 
@@ -125,8 +125,8 @@
   </div>
 </div>
 
-<script src="js/scene.js?v=7"></script>
-<script src="js/app.js?v=7"></script>
-<script src="js/play.js?v=7"></script>
+<script src="js/scene.js?v=8"></script>
+<script src="js/app.js?v=8"></script>
+<script src="js/play.js?v=8"></script>
 </body>
 </html>

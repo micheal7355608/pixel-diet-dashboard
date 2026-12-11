@@ -99,7 +99,8 @@
         return k;
       });
     })).then(function (res) {
-      var failed = res.filter(Boolean);
+      var optional = window.DASH_OPTIONAL || [];
+      var failed = res.filter(function (k) { return k && optional.indexOf(k) < 0; });
       if (failed.length) showLoadError(failed);
       dash.redraw();
     });

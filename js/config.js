@@ -6,8 +6,12 @@
 // Where the data lives (paths are relative to index.html).
 window.DASH_SOURCES = {
   daily: 'data/daily.csv',
-  meals: 'data/meals.csv'
+  meals: 'data/meals.csv',
+  // optional: check-ins written by hand or by an assistant (date,item,value,note)
+  checkins: 'data/checkins.csv'
 };
+// sources that may be missing without showing an error
+window.DASH_OPTIONAL = ['checkins'];
 
 // Daily targets. 每日目标：
 //   kcalLo / kcalHi  热量目标区间（千卡）

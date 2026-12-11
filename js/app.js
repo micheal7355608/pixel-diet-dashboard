@@ -106,21 +106,22 @@ window.PX_REDRAW = () => window.PX_ALL.forEach(n => dash.draw(n));
     document.body.append(box); setTimeout(() => box.remove(), 2000);
   };
   dash.draw('quests', (el) => {
-    el.replaceChildren(); const d = selDate() || iso(new Date()); const st = qGet(d);
+    el.replaceChildren(); const d = selDate() || iso(new Date()); const qv = window.PX_QVIEW ? window.PX_QVIEW(d) : { st: qGet(d), from: {} }; const st = qv.st;
     Q.forEach(([id, name, hint]) => {
       const b = mk('button', 'px-q'); b.type = 'button'; b.setAttribute('aria-pressed', st[id] ? 'true' : 'false');
-      const bx = mk('span', 'bx', st[id] ? '✓' : ''); const t = mk('span'); t.append(document.createTextNode(name), mk('small', null, hint));
+      const bx = mk('span', 'bx', st[id] ? '✓' : ''); const t = mk('span'); t.append(document.createTextNode(name), mk('small', null, qv.from[id] ? hint + ' · 聊天里记的' : hint));
       b.append(bx, t);
       b.addEventListener('click', () => {
+        if (qv.from[id]) { window.PX_SAY('这条你在聊天里跟我说过，已经帮你记上了'); return; }
         const cur = qGet(d); cur[id] = !cur[id]; qSet(d, cur); dash.draw('quests'); dash.draw('quest-count');
-        const n = Q.filter(q => cur[q[0]]).length;
+        const now = window.PX_QVIEW ? window.PX_QVIEW(d).st : cur; const n = Q.filter(q => now[q[0]]).length;
         if (cur[id] && n === Q.length) { fireworks(); window.PX_SAY('任务全清！今天的你闪闪发光 ★'); }
         else if (cur[id]) window.PX_SAY(`「${name}」完成！还剩 ${Q.length - n} 个`);
       });
       el.append(b);
     });
   });
-  dash.draw('quest-count', (el) => { const d = selDate() || iso(new Date()); const st = qGet(d); el.textContent = `${Q.filter(q => st[q[0]]).length}/${Q.length} 完成`; });
+  dash.draw('quest-count', (el) => { const d = selDate() || iso(new Date()); const st = window.PX_QVIEW ? window.PX_QVIEW(d).st : qGet(d); el.textContent = `${Q.filter(q => st[q[0]]).length}/${Q.length} 完成`; });
 
   // ---------- game layer: day flags, level, achievements, review ----------
   const mealRows = () => { const d = dash.data('meals'); return d.status === 'ok' ? d.data : []; };
