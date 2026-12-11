@@ -277,7 +277,13 @@
     svg.setAttribute('viewBox', x0.toFixed(2) + ' ' + cam.toFixed(2) + ' ' + visW.toFixed(2) + ' ' + visH.toFixed(2));
     made.layers.forEach(function (L) { L.g.setAttribute('transform', 'translate(0 ' + (d * L.k).toFixed(2) + ')'); });
     var sh = hb / s, low = /t-(dusk|dawn)/.test(el.getAttribute('class') || '');
-    if (made.orb) made.orb.setAttribute('transform', 'translate(' + (x0 + visW * 0.5 - 256).toFixed(1) + ' ' + (start + sh * (low ? 0.6 : 0.3) - 34).toFixed(1) + ')');
+    // sun/moon: centre of the widest empty strip beside the header, so the title never covers it
+    var ox = vw / 2;
+    if (hd) {
+      var hr = hd.getBoundingClientRect(), lg = hr.left - r.left, rg = r.right - hr.right;
+      if (Math.max(lg, rg) > 110) ox = rg >= lg ? vw - rg / 2 : lg / 2;
+    }
+    if (made.orb) made.orb.setAttribute('transform', 'translate(' + (x0 + ox / s - 256).toFixed(1) + ' ' + (start + sh * (low ? 0.6 : 0.3) - 34).toFixed(1) + ')');
     if (made.shoot) made.shoot.setAttribute('transform', 'translate(' + (x0 + visW * 0.12).toFixed(1) + ' ' + (start + sh * 0.12).toFixed(1) + ')');
     var ey = Math.min(BOT - 62, Math.max(139, cam + visH * 0.42));
     if (made.ex) made.ex.setAttribute('transform', 'translate(92 ' + ey.toFixed(2) + ')');
