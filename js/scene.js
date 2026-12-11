@@ -305,6 +305,9 @@
       made.on = function () { if (!made.raf) made.raf = requestAnimationFrame(function () { made.raf = 0; view(el, made); }); };
       document.addEventListener('scroll', made.on, true);
       window.addEventListener('resize', made.on);
+      // the header grows once fonts and data arrive; re-fit the camera when it does
+      if (window.ResizeObserver) { made.ro = new ResizeObserver(made.on); var hd = document.querySelector('.px-top'); if (hd) made.ro.observe(hd); made.ro.observe(el); }
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(made.on);
       view(el, made);
       return made;
     },
@@ -312,6 +315,7 @@
     unmount: function (el, made) {
       document.removeEventListener('scroll', made.on, true);
       window.removeEventListener('resize', made.on);
+      if (made.ro) made.ro.disconnect();
       if (made.raf) cancelAnimationFrame(made.raf);
     }
   });
