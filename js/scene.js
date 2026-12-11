@@ -250,7 +250,13 @@
     o.push('<g class="winchg">' + g('winch', wn) + '</g>');
     o.push('<rect class="rope" x="91.5" y="140" width="1" height="1"/>');
     var ex = [], bm = [];
-    R(bm, 4, 4, 4, 3); R(bm, 6, 7, 6, 4); R(bm, 9, 11, 8, 5); R(bm, 12, 16, 10, 6);
+    // headlamp beam: a pixel cone that widens and fades away from the lamp, with a brighter core
+    for (var bx = 4; bx < 36; bx += 2) {
+      var bd = bx - 4, bcy = 4 + bd * .5, bhw = 1 + bd * .3, bf = 1 - bd / 32;
+      var by0 = Math.round(bcy - bhw), by1 = Math.round(bcy + bhw), bc0 = Math.round(bcy - bhw * .4), bc1 = Math.round(bcy + bhw * .4);
+      bm.push('<rect class="bo" x="' + bx + '" y="' + by0 + '" width="2" height="' + Math.max(2, by1 - by0) + '" opacity="' + (.42 * bf).toFixed(2) + '"/>');
+      bm.push('<rect class="bc" x="' + bx + '" y="' + bc0 + '" width="2" height="' + Math.max(1, bc1 - bc0) + '" opacity="' + (.5 * bf).toFixed(2) + '"/>');
+    }
     R(ex, -1, 0, 2, 2, 'skin'); R(ex, -4, 1, 2, 7, 'suit'); R(ex, -4, 1, 2, 2, 'skin');
     R(ex, -3, 3, 6, 2, 'hat'); R(ex, -4, 5, 8, 1, 'hat'); R(ex, 2, 3, 2, 2, 'lamp2');
     R(ex, -3, 6, 6, 4, 'skin'); R(ex, 0, 7, 1, 1, 'eye');

@@ -189,7 +189,7 @@ html,body{background:#1d2b53;margin:0}
 .px-sky .winch{fill:#ab5236}.px-sky .wheel{fill:#5f574f}.px-sky .rope{fill:#e0b088}
 .px-sky .skin{fill:#ffccaa}.px-sky .suit{fill:#29adff}.px-sky .strap{fill:#1d2b53}.px-sky .hat{fill:#ffec27}.px-sky .lamp2{fill:#fff1e8}.px-sky .pant{fill:#1d2b53}.px-sky .boot{fill:#ab5236}
 .px-sky .explorer .eye{fill:#000}
-.px-sky .beam{fill:#fff1c0;opacity:0}.px-sky .beam rect{opacity:.28}
+.px-sky .beam{opacity:0;transition:opacity .4s}.px-sky .beam .bo{fill:#ffa300}.px-sky .beam .bc{fill:#ffec27}
 .px-sky .sway{transform-box:fill-box;transform-origin:50% 0;animation:pxsway 3s ease-in-out infinite}
 @keyframes pxsway{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}
 
