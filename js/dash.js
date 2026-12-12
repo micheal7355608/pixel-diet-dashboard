@@ -42,7 +42,7 @@
 
   function run(name, el) {
     var r = renderers[name];
-    if (!r) return;
+    if (!r || el.closest('.px-page[hidden]')) return;
     try {
       if (typeof r === 'function') { r(el); return; }
       var m = mounted.get(el);
@@ -70,6 +70,10 @@
       prune();
       Object.keys(renderers).forEach(drawName);
     },
+    reloadSource: function (name) {
+      if (!SOURCES[name]) return Promise.resolve();
+      return load(name);
+    },
     sources: SOURCES
   };
   window.dash = dash;
@@ -87,18 +91,19 @@
     host.insertBefore(box, host.firstChild.nextSibling);
   }
 
-  function load() {
-    var names = Object.keys(SOURCES);
+  function load(source) {
+    var names = source ? [source] : Object.keys(SOURCES);
     var bust = 'v=' + Date.now(); // CSV changes show up right away, even behind a cache
     return Promise.all(names.map(function (k) {
       var url = SOURCES[k] + (SOURCES[k].indexOf('?') < 0 ? '?' : '&') + bust;
       return d3.csv(url, { cache: 'no-store' }).then(function (rows) {
         store[k] = { status: 'ok', data: rows.map(function (r) { return Object.assign({}, r); }) };
       }, function (err) {
-        store[k] = { status: 'error', error: String(err && err.message || err), data: [] };
+        if (store[k].status !== 'ok') store[k] = { status: 'error', error: String(err && err.message || err), data: [] };
         return k;
       });
     })).then(function (res) {
+      if (source) return;
       var optional = window.DASH_OPTIONAL || [];
       var failed = res.filter(function (k) { return k && optional.indexOf(k) < 0; });
       if (failed.length) showLoadError(failed);
@@ -106,12 +111,14 @@
     });
   }
 
-  var t = 0;
+  var t = 0, width = window.innerWidth;
   window.addEventListener('resize', function () {
+    if (window.innerWidth === width) return;
+    width = window.innerWidth;
     clearTimeout(t);
     t = setTimeout(dash.redraw, 120);
   });
 
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', load);
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { load(); });
   else load();
 })();

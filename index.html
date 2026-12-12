@@ -4,129 +4,195 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>像素风饮食作息看板 · Pixel Diet Dashboard</title>
-<meta name="description" content="一个像素游戏风格的饮食和睡眠记录看板，数据来自两张 CSV 表。">
-<link rel="stylesheet" href="css/style.css?v=10">
-<link rel="stylesheet" href="css/play.css?v=10">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' shape-rendering='crispEdges'%3E%3Cpath fill='%23242541' d='M1 1h4v1h2V1h4v1h1v5h-2v2H8v2H4V9H2V7H0V2h1z'/%3E%3Cpath fill='%23ff634e' d='M2 2h3v1h2V2h3v1h1v3H9v2H7v2H5V8H3V6H1V3h1z'/%3E%3Cpath fill='%23fff4cc' d='M2 3h2v2H2z'/%3E%3C/svg%3E">
+<meta name="description" content="一个像素游戏风格的饮食和睡眠记录看板，数据来自本地 CSV 表。">
+<link rel="stylesheet" href="css/style.css?v=15">
+<link rel="stylesheet" href="css/play.css?v=15">
 <script src="vendor/d3.v7.min.js"></script>
-<script src="js/config.js?v=10"></script>
-<script src="js/dash.js?v=10"></script>
+<script src="js/config.js?v=13"></script>
+<script src="js/dash.js?v=15"></script>
 </head>
 <body>
 <div class="px">
   <div class="px-sky t-day" data-draw="sky" aria-hidden="true"></div>
 
   <header class="px-top" id="top">
-    <div class="px-pet" data-draw="mascot"></div>
-    <div style="flex:1;min-width:200px">
-      <h1 class="px-title" id="title">饮食作息 · 存档</h1>
-      <p class="px-sub">每天三餐 + 睡眠，一点点变健康</p>
-      <div class="px-lv" data-draw="level"></div>
-      <div class="px-bedbar" data-draw="bedbar"></div>
+    <div class="px-air" aria-hidden="true"></div>
+    <button type="button" class="px-cloud" aria-label="天上的云">
+      <svg viewBox="0 0 30 14" aria-hidden="true">
+        <path fill="#deecfc" d="M0 9h30v3H0zM4 12h22v2H4z"/>
+        <path fill="#fff9ed" d="M2 7h26v4H2zM6 4h17v5H6zM11 1h9v5h-9z"/>
+      </svg>
+    </button>
+    <div class="px-heading">
+      <h1 class="px-title">饮食作息<span> · 存档</span></h1>
+      <button type="button" class="px-lv" data-draw="level"></button>
     </div>
-    <div class="px-date" data-draw="daychip">—</div>
+    <button type="button" class="px-map" data-go="home" aria-label="选择家园地图">
+      <i data-icon="pin"></i><span data-draw="place">山谷矿洞</span><span aria-hidden="true">▾</span>
+    </button>
+    <div class="px-bedbar" data-draw="bedbar"></div>
+    <div class="px-pet" data-draw="mascot"></div>
+    <button type="button" class="px-exhibit" data-draw="exhibit" hidden></button>
   </header>
 
-  <section class="px-win" id="week">
-    <div class="px-week">
+  <nav class="px-nav" aria-label="看板栏目">
+    <button type="button" data-go="day" aria-controls="day" aria-pressed="true"><i data-icon="book"></i>日常</button>
+    <button type="button" data-go="food" aria-controls="food" aria-pressed="false"><i data-icon="rice"></i>三餐</button>
+    <button type="button" data-go="stats" aria-controls="stats" aria-pressed="false"><i data-icon="star"></i>战绩<span data-draw="unlocked" hidden></span></button>
+    <button type="button" data-go="home" aria-controls="home" aria-pressed="false"><i data-icon="chest"></i>家园</button>
+  </nav>
+
+  <section class="px-win px-week" id="week" aria-label="选择日期">
+    <div class="px-date">
+      <b data-draw="daychip"></b>
+      <button type="button" class="px-return">回到今天</button>
       <button type="button" class="px-wnav px-prev" aria-label="上一周">◀</button>
-      <div class="px-days" data-draw="week"></div>
       <button type="button" class="px-wnav px-next" aria-label="下一周">▶</button>
     </div>
+    <div class="px-days" data-draw="week"></div>
   </section>
 
-  <section class="px-win" id="quests">
-    <div class="px-bar c-green"><b>☆ 今日任务</b><span data-draw="quest-count">—</span></div>
-    <div class="px-body"><div class="px-quests" data-draw="quests"></div><p class="px-qnote">自己点勾，全部完成有烟花。勾选只存在这台设备上。</p></div>
-  </section>
-
-  <div class="px-grid">
-    <section class="px-win" id="water">
-      <div class="px-bar c-blue"><b>≈ 喝水打卡</b><span data-draw="water-count">—</span></div>
-      <div class="px-body" data-draw="water" data-source="checkins"></div>
-    </section>
-    <section class="px-win" id="challenge">
-      <div class="px-bar c-pink"><b>♣ 每日挑战</b><span>完成 +15 XP</span></div>
-      <div class="px-body" data-draw="challenge" data-source="checkins"></div>
-    </section>
-  </div>
-
-  <div class="px-grid">
-    <section class="px-win" id="intake">
-      <div class="px-bar c-orange"><b>■ 能量槽</b><span>目标 <span data-draw="tgt" data-k="kcalLo">—</span>-<span data-draw="tgt" data-k="kcalHi">—</span></span></div>
+  <main>
+  <div id="day" class="px-page px-grid">
+    <section class="px-win" id="status">
+      <div class="px-bar"><h2><i data-icon="heart"></i><span data-draw="day-label">今日</span>状态</h2><span data-draw="meal-count"></span></div>
       <div class="px-body">
-        <div class="px-hero"><div><span class="px-big" data-draw="mv" data-f="kcal">—</span><span class="px-unit">千卡</span></div><span class="px-chip" data-draw="chip" data-f="kcal" data-k="kcalHi" data-dir="max" data-u="千卡" data-s="none"></span></div>
-        <div class="px-meter" data-draw="meter" data-f="kcal" data-k="kcalHi" data-dir="max" data-c="#ffa300"></div>
-        <p class="px-note" data-draw="verdict"></p>
+        <div data-draw="summary"></div>
+        <div id="water" data-draw="water" data-source="checkins"></div>
+        <div class="px-rest">
+          <button type="button" class="px-bonfire" aria-label="点燃篝火" aria-pressed="false">
+            <svg viewBox="0 0 48 52" aria-hidden="true">
+              <path fill="#49383c" d="M2 44h5v-3h6v-3h22v2h6v3h5v4h-6v2H9v-2H2z"/>
+              <path fill="#83706a" d="M4 43h6v3H4zm8-4h6v3h-6zm22 2h5v3h-5zm-3 5h7v2h-7zm-20 0h6v2h-6z"/>
+              <path class="px-coals" fill="#af4930" d="M10 42h4v-3h21v2h4v5H10z"/>
+              <path class="px-flame" fill="#eb4a25" d="M9 42v-6h3v-6h2v3h2V22h3v5h3V16h3v-5h2v13h3v6h2v-5h3v8h3v-4h1v11h-4v4H13v-2z"/>
+              <path class="px-flame inner" fill="#ff981f" d="M13 42v-6h3v-4h3v-6h2v5h2V21h2v4h2v7h3v4h2v-7h2v6h2v7h-5v2H16v-2z"/>
+              <path fill="#281e2c" d="M28 2h5v3h-2v5h4v3h-6v4h-2v7h-2v7h-2v7h-2v5h-4v-5h2v-8h2v-7h2v-7h2v-3h-5v-3h7V5h-1V3h2z"/>
+              <path fill="#8d7774" d="M28 3h3v2h-3zm-6 8h12v1H22zm5 2h2v4h-2zm-2 4h2v7h-2zm-2 7h2v7h-2zm-2 7h2v5h-2z"/>
+              <path class="px-coals" fill="#c75425" d="M26 16h2v3h-2v2h-3v-2h3zm-2 8h2v3h-2v2h-3v-2h3zm-2 8h2v3h-2v2h-3v-2h3z"/>
+              <path class="px-flame front" fill="#ffdc49" d="M14 42v-4h3v-6h2v4h2v3h4v-6h2v-6h2v10h3v-4h1v8h-4v3H18v-2z"/>
+              <path class="px-firelight" fill="#fff6b5" d="M20 40h3v-2h2v-4h2v6h3v3H20z"/>
+              <path fill="#39242a" d="M7 39h6v2h5v2h5v3h-6v-2h-6v-2H7zm33 0v3h-5v2h-5v2h-7v-3h6v-2h6v-2z"/>
+              <path class="px-coals" fill="#ff7231" d="M8 41h4v1H8zm8 4h5v1h-5zm15-2h5v1h-5zm-8 4h4v1h-4z"/>
+              <g class="px-cinders" fill="#ed692d"><rect x="12" y="23" width="2" height="2"/><rect x="35" y="21" width="2" height="3"/><rect x="20" y="17" width="2" height="2"/><rect x="31" y="26" width="2" height="2"/></g>
+            </svg>
+          </button>
+          <details id="sleep" open>
+            <summary><span>睡眠时间轴<span class="px-ideal" data-draw="ideal"></span></span><span data-draw="sleepchip" class="px-chip"></span></summary>
+            <div class="px-tl" data-draw="sleep-tl"></div>
+          </details>
+        </div>
       </div>
     </section>
-
-    <section class="px-win" id="sleep">
-      <div class="px-bar c-lav"><b>◎ 存档点 · 回血</b><span>目标 <span data-draw="tgt" data-k="sleep">—</span> 小时</span></div>
-      <div class="px-body">
-        <div class="px-hero"><div class="px-big" data-draw="sleepdur">—</div><span class="px-chip" data-draw="sleepchip" data-s="none"></span></div>
-        <div class="px-sstats" data-draw="sstats"></div>
-        <div class="px-tl" data-draw="sleep-tl"></div>
-      </div>
-    </section>
+    <div class="px-stack">
+      <section class="px-win" id="quests">
+        <div class="px-bar"><h2><i data-icon="flag"></i><span data-draw="day-label">今日</span>任务</h2><span data-draw="quest-count"></span></div>
+        <div class="px-body"><div class="px-quests" data-draw="quests"></div></div>
+      </section>
+      <section class="px-win" id="challenge">
+        <div class="px-bar"><h2><i data-icon="bolt"></i>每日挑战</h2><span>+15 XP</span></div>
+        <div class="px-body" data-draw="challenge" data-source="checkins"></div>
+      </section>
+    </div>
   </div>
 
-  <div class="px-grid">
-    <section class="px-win" id="macros">
-      <div class="px-bar c-green"><b>▲ 属性面板</b><span>白线 = 目标</span></div>
-      <div class="px-body">
-        <div class="px-mrow"><div class="px-mhead"><span><span class="px-mname" style="background:#008751">蛋白质</span><span class="px-mval"><span data-draw="mv" data-f="protein_g">—</span><i>/ <span data-draw="tgt" data-k="protein">—</span> 克</i></span></span><span class="px-chip" data-draw="chip" data-f="protein_g" data-k="protein" data-dir="min" data-u="克" data-s="none"></span></div><div class="px-meter" data-draw="meter" data-f="protein_g" data-k="protein" data-dir="min" data-c="#00e436"></div></div>
-        <div class="px-mrow"><div class="px-mhead"><span><span class="px-mname" style="background:#ab5236">脂肪</span><span class="px-mval"><span data-draw="mv" data-f="fat_g">—</span><i>/ <span data-draw="tgt" data-k="fat">—</span> 克</i></span></span><span class="px-chip" data-draw="chip" data-f="fat_g" data-k="fat" data-dir="max" data-u="克" data-s="none"></span></div><div class="px-meter" data-draw="meter" data-f="fat_g" data-k="fat" data-dir="max" data-c="#ffa300"></div></div>
-        <div class="px-mrow"><div class="px-mhead"><span><span class="px-mname" style="background:#1d2b53">碳水</span><span class="px-mval"><span data-draw="mv" data-f="carb_g">—</span><i>/ <span data-draw="tgt" data-k="carb">—</span> 克</i></span></span><span class="px-chip" data-draw="chip" data-f="carb_g" data-k="carb" data-dir="max" data-u="克" data-s="none"></span></div><div class="px-meter" data-draw="meter" data-f="carb_g" data-k="carb" data-dir="max" data-c="#29adff"></div></div>
-        <div class="px-key"><span><i style="background:#29adff"></i>目标以内</span><span><i style="background:#ff004d"></i>超出的格子</span><span><i style="background:#c2c3c7"></i>还没吃到</span></div>
-      </div>
-    </section>
-
-    <section class="px-win" id="meals">
-      <div class="px-bar c-blue"><b>◆ 道具栏</b><span>按照片估算</span></div>
-      <div class="px-body" data-draw="meal-list"></div>
-    </section>
+  <div id="food" class="px-page px-grid" hidden>
+    <div class="px-stack">
+      <section class="px-win" id="feed">
+        <div class="px-bar"><h2><i data-icon="rice"></i>三餐回放</h2><span>点一下或拖给小蟹</span></div>
+        <div class="px-body" data-draw="feed"></div>
+      </section>
+      <section class="px-win" id="meals">
+        <div class="px-bar"><h2><i data-icon="book"></i>餐食记录</h2><span>按照片估算</span></div>
+        <div class="px-body" data-draw="meal-list"></div>
+      </section>
+    </div>
+    <div class="px-stack">
+      <section class="px-win" id="intake">
+        <div class="px-bar"><h2><i data-icon="flame"></i>能量槽</h2><span>目标 <span data-draw="tgt" data-k="kcalLo">—</span>-<span data-draw="tgt" data-k="kcalHi">—</span></span></div>
+        <div class="px-body">
+          <div class="px-hero"><div><span class="px-big" data-draw="mv" data-f="kcal">—</span><span class="px-unit">千卡</span></div><span class="px-chip" data-draw="chip" data-f="kcal" data-k="kcalHi" data-dir="max" data-u="千卡" data-s="none"></span></div>
+          <div class="px-meter" data-draw="meter" data-f="kcal" data-k="kcalHi" data-dir="max" data-c="#f28a41"></div>
+          <p class="px-verdict" data-draw="verdict"></p>
+        </div>
+      </section>
+      <section class="px-win" id="macros">
+        <div class="px-bar"><h2><i data-icon="egg"></i>营养属性</h2><span>白线表示目标</span></div>
+        <div class="px-body">
+          <div class="px-mrow"><div class="px-mhead"><span><span class="px-mname" style="background:#247554">蛋白质</span><span class="px-mval"><span data-draw="mv" data-f="protein_g">—</span><i>/ <span data-draw="tgt" data-k="protein">—</span> 克</i></span></span><span class="px-chip" data-draw="chip" data-f="protein_g" data-k="protein" data-dir="min" data-u="克" data-s="none"></span></div><div class="px-meter" data-draw="meter" data-f="protein_g" data-k="protein" data-dir="min" data-c="#3bad77"></div></div>
+          <div class="px-mrow"><div class="px-mhead"><span><span class="px-mname" style="background:#ab5236">脂肪</span><span class="px-mval"><span data-draw="mv" data-f="fat_g">—</span><i>/ <span data-draw="tgt" data-k="fat">—</span> 克</i></span></span><span class="px-chip" data-draw="chip" data-f="fat_g" data-k="fat" data-dir="max" data-u="克" data-s="none"></span></div><div class="px-meter" data-draw="meter" data-f="fat_g" data-k="fat" data-dir="max" data-c="#f28a41"></div></div>
+          <div class="px-mrow"><div class="px-mhead"><span><span class="px-mname" style="background:#1d2b53">碳水</span><span class="px-mval"><span data-draw="mv" data-f="carb_g">—</span><i>/ <span data-draw="tgt" data-k="carb">—</span> 克</i></span></span><span class="px-chip" data-draw="chip" data-f="carb_g" data-k="carb" data-dir="max" data-u="克" data-s="none"></span></div><div class="px-meter" data-draw="meter" data-f="carb_g" data-k="carb" data-dir="max" data-c="#479ddc"></div></div>
+          <div class="px-key"><span><i style="background:#29adff"></i>目标以内</span><span><i style="background:#ff004d"></i>超出的格子</span><span><i style="background:#c2c3c7"></i>还没吃到</span></div>
+        </div>
+      </section>
+    </div>
   </div>
 
-  <div class="px-grid">
-    <section class="px-win" id="feed">
-      <div class="px-bar c-peach"><b>♨ 喂螃蟹</b><span>拖饭菜给它</span></div>
-      <div class="px-body" data-draw="feed"></div>
-    </section>
+  <div id="home" class="px-page px-grid" hidden>
+    <div class="px-stack">
+      <section class="px-win" id="maps">
+        <div class="px-bar"><h2><i data-icon="pin"></i>家园地图</h2><span data-draw="streak"></span></div>
+        <div class="px-body" data-draw="maps"></div>
+      </section>
+      <section class="px-win" id="decor">
+        <div class="px-bar"><h2><i data-icon="gem"></i>家园布置</h2><span data-draw="display-count"></span></div>
+        <div class="px-body" data-draw="decor"></div>
+      </section>
+    </div>
     <section class="px-win" id="dig">
-      <div class="px-bar c-yellow"><b>⛏ 收藏柜</b><span data-draw="dig-count">—</span></div>
+      <div class="px-bar"><h2><i data-icon="chest"></i>收藏柜</h2><span data-draw="dig-count"></span></div>
       <div class="px-body" data-draw="dig"></div>
     </section>
   </div>
 
-  <div class="px-grid">
-    <section class="px-win" id="review">
-      <div class="px-bar c-orange"><b>※ 结算画面</b><span class="px-tabs"><button type="button" data-rv="week" aria-pressed="true">本周</button><button type="button" data-rv="month" aria-pressed="false">本月</button></span></div>
-      <div class="px-body" data-draw="review"></div>
+  <div id="stats" class="px-page px-grid" hidden>
+    <div class="px-stack">
+      <section class="px-win" id="review">
+        <div class="px-bar">
+          <h2><i data-icon="star"></i>结算画面</h2>
+          <span class="px-tabs" role="group" aria-label="结算周期">
+            <button type="button" data-rv="day" aria-pressed="true">日报</button>
+            <button type="button" data-rv="week" aria-pressed="false">周报</button>
+            <button type="button" data-rv="month" aria-pressed="false">月报</button>
+          </span>
+        </div>
+        <div class="px-body" data-draw="review"></div>
+      </section>
+      <section class="px-win" id="kcal-trend">
+        <div class="px-bar"><h2><i data-icon="flame"></i>热量趋势</h2><span>最近两周</span></div>
+        <div class="px-body">
+          <div class="px-chart" data-draw="kcal-chart"></div>
+          <div class="px-key kcal-key"><span><i></i>目标区间 <span data-draw="tgt" data-k="kcalLo"></span>–<span data-draw="tgt" data-k="kcalHi"></span></span><span><i></i>超出上限</span></div>
+        </div>
+      </section>
+    </div>
+    <section class="px-win" id="sleep-trend">
+      <div class="px-bar"><h2><i data-icon="moon"></i>睡眠趋势</h2><span>最近 14 晚</span></div>
+      <div class="px-body"><div class="px-chart" data-draw="sleep-chart"></div>
+      <div class="px-key"><span><i style="background:#8671be"></i>实际睡眠</span><span><i style="background:#e5a52d"></i><span data-draw="ideal">理想</span></span></div></div>
     </section>
-
     <section class="px-win" id="achv">
-      <div class="px-bar c-yellow"><b>★ 成就</b><span data-draw="achv-count">—</span></div>
+      <div class="px-bar"><h2><i data-icon="gem"></i>成就</h2><span data-draw="achv-count"></span></div>
       <div class="px-body"><div class="px-achv" data-draw="achv"></div></div>
     </section>
   </div>
-
-  <h2 class="px-sec" id="trend-h">▶ 战绩回放 · 最近两周</h2>
-  <div class="px-grid">
-    <section class="px-win" id="kcal-trend">
-      <div class="px-bar c-pink"><b>每天热量</b><span>黄线 = <span data-draw="tgt" data-k="kcalHi">—</span> 上限</span></div>
-      <div class="px-body"><div class="px-chart" data-draw="kcal-chart"></div>
-      <div class="px-key"><span><i style="background:#00e436"></i>达标</span><span><i style="background:#ff004d"></i>超标</span></div></div>
-    </section>
-    <section class="px-win" id="sleep-trend">
-      <div class="px-bar c-peach"><b>每晚睡眠</b><span>一格 = 半小时</span></div>
-      <div class="px-body"><div class="px-chart" data-draw="sleep-chart"></div>
-      <div class="px-key"><span><i style="background:#83769c"></i>在睡觉</span><span><i style="background:#ffec27"></i><span data-draw="ideal">理想</span></span></div></div>
-    </section>
-  </div>
+  </main>
+  <section class="px-tour" aria-label="矿洞探险" hidden>
+    <div class="px-tourbar">
+      <button type="button" id="mine-back">◀ 返回家园</button>
+      <button type="button" id="mine-dig" class="px-pbtn" data-draw="remaining">挖宝</button>
+    </div>
+    <div class="px-tourbar">
+      <button type="button" id="mine-up">▲ 上一层</button>
+      <strong aria-live="polite"></strong>
+      <button type="button" id="mine-down">下一层 ▼</button>
+    </div>
+  </section>
 </div>
 
-<script src="js/scene.js?v=10"></script>
-<script src="js/app.js?v=10"></script>
-<script src="js/play.js?v=10"></script>
+<script src="js/scene.js?v=14"></script>
+<script src="js/app.js?v=15"></script>
+<script src="js/play.js?v=15"></script>
 </body>
 </html>

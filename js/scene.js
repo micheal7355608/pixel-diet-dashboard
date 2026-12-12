@@ -11,10 +11,21 @@
     var h = new Date().getHours() + new Date().getMinutes() / 60;
     return h >= 5 && h < 7.5 ? 't-dawn' : h >= 7.5 && h < 17 ? 't-day' : h >= 17 && h < 19.5 ? 't-dusk' : 't-night';
   }
+  var landscape = 'valley', light = 'auto', weather = 'auto';
   function apply() {
-    var p = (window.PX_FORCE_PHASE) || phase();
-    document.querySelectorAll('.px-sky').forEach(function (el) { el.setAttribute('class', 'px-sky ' + p); });
+    var sky = document.querySelector('.px-sky');
+    var p = window.PX_FORCE_PHASE || (light === 'auto' ? phase() : 't-' + light);
+    var local = { valley: 'clear', island: 'clear', forest: 'leaves', snow: 'snow' };
+    sky.setAttribute('class', 'px-sky ' + p);
+    sky.dataset.map = landscape;
+    sky.dataset.weather = weather === 'auto' ? local[landscape] : weather;
+    dash.draw('sky');
   }
+  window.PX_SCENE = function (map, time, effect) {
+    if (map === landscape && time === light && effect === weather) return;
+    landscape = map; light = time; weather = effect;
+    apply();
+  };
   apply();
   setInterval(apply, 5 * 60 * 1000);
 
@@ -60,6 +71,249 @@
   function cloud(a, x, y, w) { R(a, x, y, w, 6); R(a, x + (w >> 2), y - 5, w >> 1, 5); R(a, x - 4, y + 6, w + 8, 4); }
   function pine(a, x, y) { R(a, x + 4, y, 2, 2); R(a, x + 2, y + 2, 6, 4); R(a, x, y + 6, 10, 4); R(a, x - 2, y + 10, 14, 4); }
 
+  function block(a, x, y, w, h, color) {
+    a.push('<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="' + color + '"/>');
+  }
+
+  function goldTree() {
+    const art = [], rnd = rng(26);
+    const colors = ['#bb681f', '#eca027', '#ffda4b', '#fff5ae'];
+    const dot = (x,y,w,h,c) => block(art, Math.round(x), Math.round(y),w,h,colors[c]);
+    const crowns = [[17,34,12],[81,36,13],[25,23,13],[67,21,15],[46,14,14],
+      [36,31,14],[61,36,14],[49,26,14],[15,44,8],[86,46,8]];
+    for (const [x,y,r] of crowns) {
+      for (let j=-r; j<=r; j+=3) {
+        const w = Math.round(Math.sqrt(r*r-j*j)) + Math.floor(rnd()*4);
+        dot(x-w,y+j,2*w,4,j>r/2?0:1);
+        if (j<r/2) dot(x-w,y+j,Math.max(1,2*w-4),3,2);
+      }
+    }
+    for (let y=23;y<=83;y++) {
+      const w = 2+Math.floor((y-23)/9)+Math.max(0,y-76)*3;
+      const x = 49+Math.sin(y*.14)*2-w/2;
+      dot(x,y,w+1,1,0); dot(x+1,y,Math.ceil(w*.58),1,3);
+    }
+    for (const [x,y,r] of crowns) {
+      for (let j=0;j<24;j++) {
+        const t=j/24, u=(x-50)*t+50, v=y+30*(1-t*t);
+        dot(u,v,j<10?4:2,2,0);dot(u,v-1,j<10?3:1,1,2);
+      }
+      for (let j=0;j<45;j++) {
+        const a=rnd()*6.28, l=rnd()*r;
+        dot(x+l*Math.cos(a),y+l*Math.sin(a),1+Math.floor(rnd()*3),2,1+Math.floor(rnd()*3));
+      }
+    }
+    art.push('<g class="gold-leaves">');
+    for (let i=0;i<36;i++) dot(5+90*rnd(),12+36*rnd(),2,1+i%2,i%2?3:2);
+    art.push('</g>');
+    return '<svg viewBox="0 0 100 84">'+art.join('')+'</svg>';
+  }
+  function monkeyKing() {
+    const palette = { K:'#301b36', B:'#7c3730', O:'#ce672a', L:'#fff7ac', Y:'#ffc230',
+      P:'#f6ad75', T:'#ffdb98', R:'#e3312e', D:'#31549a', W:'#fffcea' };
+    const rows = [
+      '........KK..KKK.......',
+      '.....KK.KBKKBBKK.KK...',
+      '.....KBKBBOOOOBBKOK...',
+      '......KBOOOOLOOOOBK...',
+      '.....KBBOOOOOOOOOBK...',
+      '....KKYYYYYYYYYYYYKK..',
+      '....KYLLOYYYLLYOLLYK..',
+      '..KKKBBBBBOOOBBBBBKK..',
+      '.KPPKBOPPPBBPPPPPOBK..',
+      '.KPBKBPPKKPPPPKKPPBK..',
+      '.KPPKBPPWKKPPWKKPPBK..',
+      '..KKBBPPPKKPPPKKPPBK..',
+      '....KBOOPPPTTTTTTPOK..',
+      '.....KBBPTTTBBTTTTTK..',
+      '......KKPTTTTTTTKTTK..',
+      '.....KRRKPTKKKKKTPK...',
+      '....KRRRRLPPPPPPKK....',
+      '.....KRRYRRRRRYRK.....',
+      '......KYOYLLYYBPKK....',
+      '.....KODYYLYYOOKPPK...',
+      '....KBPPOBBBBBK.KKK...',
+      '....KKKYYOKYYOKK......',
+      '....KDDDYYKOOYDDK.....',
+      '...KDDDKKK.KKDDDK.....',
+      '...KBBK.....KBBKKK....',
+      '..KKKBKK....KKBBBBK...',
+      '..KKKKKK....KKKKKKK...'
+    ];
+    const art = [];
+    rows.forEach((row, y) => {
+      for (let x = 0; x < row.length;) {
+        const color = palette[row[x]];
+        let end = x + 1;
+        while (row[end] === row[x]) end++;
+        if (color) block(art, 29+x, 3+y, end-x, 1, color);
+        x = end;
+      }
+    });
+    return g('px-monkey', art);
+  }
+
+  const air = document.querySelector('.px-air');
+  const littleCloud = document.querySelector('.px-cloud');
+  function scenery(cls, svg, duration, host = air) {
+    host.querySelector('.'+cls)?.remove();
+    const el = document.createElement('span');
+    el.className = 'px-secret '+cls;
+    el.innerHTML = svg;
+    el.setAttribute('aria-hidden','true');
+    host.append(el);
+    setTimeout(() => el.remove(), duration);
+  }
+  document.querySelector('.px-lv').onclick = () => scenery('px-goldtree', goldTree(), 4400);
+  littleCloud.onclick = () => scenery('px-nimbus', `<svg viewBox="0 0 64 42">
+    <path fill="#ffef9e" d="M0 36h32v2H0zM7 32h26v1H7zM14 39h21v1H14z"/>
+    <path fill="#b75527" d="M13 35h6v-3h5v-3h6v-3h12v3h5v-4h9v2h4v3h3v7h-4v2H43v2H28v-2H13Z"/>
+    <path fill="#ffbc18" d="M14 36h6v-3h5v-3h6v-3h10v3h7v-4h7v2h4v3h3v5h-4v2H42v2H29v-2H14Z"/>
+    <path fill="#ffeb66" d="M20 35h6v-4h7v-2h6v2h10v-4h5v2h4v3h3v3h-7v2H38v2h-6v-2H20Z"/>
+    <path fill="#fff8ca" d="M23 34h4v-3h6v2h-3v2h-7zM36 32h7v2h-5v2h3v1h-6v-3h1zM47 30h3v-3h4v2h3v4h-5v-2h3v-1h-4v5h-4z"/>
+    <g class="px-rider">
+      <path fill="none" stroke="#713232" stroke-width="3" d="M36 26h-9v-2h-4v-6h5v3"/>
+      <path fill="none" stroke="#f78d39" d="M36 26h-9v-2h-4v-6h5v3"/>
+      <g transform="translate(18 28) rotate(-23)">
+        <path fill="#92252f" d="M0 0h42v2H0z"/><path fill="#ffdc4a" d="M0 0h5v2H0zM37 0h5v2h-5z"/>
+      </g>
+      <g class="px-scarf">
+        <path fill="#af2031" d="M37 18h-9v-2h-5v-2h-8v2H9v3h7v-2h5v2h4v2h12z"/>
+        <path fill="#ff4641" d="M34 18h-6v-2h-4v-2h-9v1h7v2h4v2h8z"/>
+      </g>
+      ${monkeyKing()}
+    </g>
+    <path class="px-stardust" fill="#fffbc6" d="M9 23h2v4H9zM8 24h4v2H8zM2 32h2v2H2zM18 11h2v2h-2zM53 17h2v6h-2zM51 19h6v2h-6z"/>
+  </svg>`, 3000, littleCloud.parentElement);
+
+  function landmark(map) {
+    var a = [], wood = '#683f34', dark = '#292940';
+    function box(x,y,w,h,c) { block(a,x,y,w,h,c); }
+    if (map === 'island') {
+      box(-15,-3,30,3,dark); box(-12,-6,24,3,'#69566a');
+      box(-10,-18,20,12,'#ffefd2'); box(5,-18,5,12,'#ccac9d');
+      box(-9,-30,18,12,'#ed5640'); box(4,-30,5,12,'#a43844');
+      box(-8,-40,16,10,'#ffefd2'); box(4,-40,4,10,'#ccac9d');
+      box(-4,-15,6,9,dark); box(-3,-26,4,5,dark); box(-3,-37,4,5,dark);
+      box(-12,-43,24,3,dark); box(-8,-54,16,11,dark);
+      box(-6,-52,12,8,'var(--win)'); box(-2,-52,2,8,wood);
+      box(-11,-56,22,3,dark); box(-8,-59,16,4,'#dd413e'); box(-4,-62,8,3,'#f57044');
+      box(0,-69,2,7,dark); box(2,-69,8,4,'#fb4c48'); box(10,-68,3,3,'#fc7953');
+      a.push('<g class="beacon">');
+      for (var j=0;j<10;j++) box(-6-(j+1)*6,-51-j,6,5+j*2,'#fff7ae');
+      a.push('</g>');
+    } else if (map === 'forest') {
+      box(-6,-44,14,44,wood); box(-4,-40,4,40,'#985f40');
+      box(-12,-5,24,5,wood); box(-15,-2,30,2,'#815044');
+      box(-3,-9,6,9,dark); box(-12,-43,24,6,wood);
+      [[-23,-46,45,20],[-18,-54,35,15],[-26,-42,52,10],[-12,-59,20,6]].forEach(function(r){
+        box(r[0],r[1],r[2],r[3],'#217051'); box(r[0]+2,r[1],r[2]-10,r[3]-2,'#429654');
+      });
+      box(-10,-59,14,3,'#96c957'); box(-16,-54,9,4,'#96c957');
+      box(-21,-46,7,4,'#96c957'); box(8,-52,6,3,'#96c957');
+      box(-15,-29,30,16,'#d58e48'); box(-17,-15,34,4,wood);
+      for (var i=0;i<5;i++) box(-19+i*3,-30-i*3,38-i*6,3,i===0?wood:'#f7723b');
+      box(-10,-26,8,7,'var(--win)'); box(-7,-26,2,7,wood); box(4,-25,6,10,wood);
+      box(11,-12,2,12,wood); box(17,-12,2,12,wood);
+      for (var y=-10;y<0;y+=4) box(12,y,6,2,'#dfac63');
+      box(-18,-35,3,4,'#fabc31');box(11,-49,3,3,'#ffbb41');box(16,-43,3,3,'#ff794b');
+    } else {
+      var ice = map === 'snow';
+      box(-16,-21,32,21,ice?'#9a5841':'var(--wall)');
+      box(-16,-21,32,3,wood); box(-17,-2,34,2,wood);
+      box(-11,-14,6,14,'var(--door)'); box(-7,-8,1,2,'#ffc351');
+      box(0,-16,12,10,wood); box(2,-14,8,6,'var(--win)'); box(5,-14,2,6,wood);
+      box(9,-39,5,13,wood);box(8,-40,7,2,ice?'#eff5ff':'#ba5539');
+      for (var k=0;k<5;k++) {
+        box(-20+k*4,-24-k*3,40-k*8,4,ice?'#4b4a70':'var(--roof)');
+        if (ice) box(-20+k*4,-26-k*3,40-k*8,2,'#eef9ff');
+      }
+      if (ice) {
+        box(-22,-5,11,5,'#c9e9ff'); box(10,-3,12,3,'#e6f6ff');
+        box(-16,-21,2,5,'#a5d5fc'); box(13,-21,2,7,'#a5d5fc');
+      } else box(2,-34,3,3,'#ffbb66');
+      a.push('<g class="smoke"><rect class="p1" x="10" y="-46" width="3" height="3"/><rect class="p2" x="12" y="-52" width="4" height="4"/><rect class="p3" x="9" y="-59" width="5" height="5"/></g>');
+    }
+    return g('landmark-' + map, a);
+  }
+
+  function forestLine(a, x, y, size, ice) {
+    block(a, x - 2, y - 12, 4, 12, '#734937');
+    for (var r=0;r<4;r++) {
+      var w = size - r * 3, py = y - 15 - r * 8;
+      block(a, x-w, py, w*2, 9, 'var(--tree)');
+      block(a, x-w, py, w, 6, ice ? '#6493ac' : 'var(--g2)');
+      if (ice) block(a, x-w, py, w*2-1, 3, 'var(--snow)');
+    }
+    block(a, x-2, y-43, 4, 4, ice?'var(--snow)':'var(--g2)');
+  }
+
+  function seashore(a) {
+    var sea=[], waves=[], sun=[], random=rng(88);
+    block(sea,X0,117,640,41,'var(--sea)');
+    block(sea,X0,132,640,16,'var(--surf)');
+    block(sea,X0,148,640,10,'var(--foam)');
+    a.push(g('sea',sea));
+    for (var j=0;j<110;j++) block(waves,X0+Math.floor(random()*634),118+Math.floor(random()*37),3+Math.floor(random()*10),1,'var(--foam)');
+    for (var p=0;p<8;p++) block(sun,90+(p*7)%16,120+p*4,4+p,1,'#ffdf91');
+    a.push(g('wave',waves),g('reflection',sun));
+    for (var x=-98;x<480;x+=242) {
+      block(a,x,155,58,4,'#afa477');block(a,x+6,152,44,4,'#ecd095');
+      for (var k=0;k<4;k++) block(a,x+20+k,148-k*5,4,6,'#91533b');
+      for (var s=-1;s<=1;s+=2) {
+        block(a,x+23+s*5,130,6,4,'var(--tree)');
+        block(a,x+23+s*11,133,6,4,'var(--g2)');
+        block(a,x+23+s*15,137,5,3,'var(--tree)');
+        block(a,x+23+s*3,125,5,5,'var(--g2)');
+      }
+    }
+    [-73,74,292,446].forEach(function(x){
+      block(a,x,138,22,2,'#774947');block(a,x+3,140,16,2,'#bc6a45');
+      block(a,x+10,122,1,16,'#744743');
+      for(var j=0;j<4;j++){
+        block(a,x+7-j*2,124+j*3,2+j*2,3,'#fff6da');
+        block(a,x+12,125+j*3,2+j*2,3,'#e97450');
+      }
+    });
+  }
+  function otherWorlds() {
+    var island=[],forest=[],snow=[],rain=[],flakes=[],leaves=[],random=rng(33);
+    seashore(island);
+    for (var x=X0;x<X1;x+=22) {
+      var y=143+Math.floor(random()*10);
+      forestLine(forest,x,y,12+Math.floor(random()*6),false);
+      if (x%3===0) forestLine(snow,x,157,14,true);
+      if (x%4===0) {
+        block(forest,x-7,153,4,5,'#ffe6b7');block(forest,x-10,150,10,4,'#ee6943');
+        block(forest,x-8,148,6,2,'#ff9659');block(forest,x-8,150,2,2,'#ffefd5');
+        block(snow,x-8,154,18,4,'var(--snow)');block(snow,x-4,152,10,2,'var(--snow)');
+      }
+    }
+    for (var i=0;i<154;i++) {
+      var px=X0+Math.floor(random()*640), py=-55+Math.floor(random()*190);
+      block(rain,px,py,1,6,'#ddf7ff');
+      block(flakes,px,py,i%3?2:3,i%3?2:3,'#fffff1');
+      if (i%4===0) block(leaves,px,py,4,2,i%3?'#ffd35c':'#ef8153');
+    }
+    return g('island',island)+g('forest',forest)+g('snowfield',snow)+
+      g('weather rain',rain)+g('weather flakes',flakes)+g('weather leaves',leaves);
+  }
+  window.PX_PREVIEW = function (map) {
+    var a=[], ice=map==='snow';
+    block(a,-60,-76,120,80,'var(--k3)');block(a,-60,-40,120,44,'var(--k4)');
+    block(a,-60,-25,120,30,'var(--mf)');
+    for (var i=0;i<9;i++) block(a,-61+4*i,-46+i*3,18,30,'var(--mf)');
+    block(a,27,-57,14,14,'#ffdc67');block(a,25,-55,18,10,'#ffdc67');
+    if (map==='island') {
+      block(a,-60,-31,120,34,'#268fbd');block(a,-60,-15,120,16,'#56c7d4');
+      for (var j=0;j<15;j++) block(a,-60+(j*41)%118,-28+(j*17)%24,7,1,'#a2e6eb');
+    } else {
+      forestLine(a,-38,0,13,ice);forestLine(a,39,4,12,ice);
+    }
+    block(a,-60,-1,120,8,map==='island'?'#ffdf99':ice?'#e8f6ff':'var(--g1)');
+    return '<svg viewBox="-60 -72 120 78" aria-hidden="true">'+a.join('')+landmark(map)+'</svg>';
+  };
+
   function build() {
     var rnd = rng(11), o = [];
     // sky bands, reaching far up for tall screens
@@ -96,12 +350,9 @@
     var tr = [], tk = [];
     [[14, 140], [26, 144], [150, 142], [276, 138], [292, 144], [-60, 142], [-40, 146], [380, 140], [440, 144]].forEach(function (p) { pine(tr, p[0], p[1]); R(tk, p[0] + 4, p[1] + 14, 2, 4); });
     o.push(g('tree', tr), g('trunk', tk));
-    var hw = [];
-    R(hw, 200, 140, 28, 18, 'wall');
-    hw.push(g('roof', ['<rect x="196" y="136" width="36" height="4"/><rect x="200" y="132" width="28" height="4"/><rect x="204" y="128" width="20" height="4"/><rect x="208" y="124" width="12" height="4"/>']));
-    R(hw, 222, 122, 4, 10, 'chim'); R(hw, 204, 146, 6, 12, 'door'); R(hw, 214, 144, 8, 6, 'win'); R(hw, 217, 144, 2, 6, 'frame');
-    o.push(g('house', hw));
-    o.push('<g class="smoke"><rect class="p1" x="223" y="116" width="3" height="3"/><rect class="p2" x="225" y="110" width="4" height="4"/><rect class="p3" x="222" y="103" width="5" height="5"/></g>');
+    o.push(otherWorlds());
+    o.push('<g class="landmark" transform="translate(214 158)">' +
+      ['valley','island','forest','snow'].map(landmark).join('') + '</g>');
     // carrot and radish leaves above ground
     var lf = [];
     [100, 122, 136].forEach(function (x) { R(lf, x + 2, 150, 2, 8); R(lf, x, 152, 2, 4); R(lf, x + 4, 151, 2, 5); });
@@ -267,10 +518,47 @@
     R(pk, 4, 12, 1, 2, 'pkh'); R(pk, 5, 11, 1, 1, 'pkh'); R(pk, 6, 10, 1, 1, 'pkh'); R(pk, 7, 9, 1, 1, 'pkh');
     R(pk, 6, 7, 2, 1, 'pkm'); R(pk, 7, 8, 2, 1, 'pkm'); R(pk, 8, 9, 2, 1, 'pkm');
     R(pk, 5, 6, 1, 1, 'pkt'); R(pk, 10, 10, 1, 1, 'pkt');
-    ex.push(g('pick', pk));
-    o.push('<g class="explorer" transform="translate(92 140)">' + g('beam', bm) + g('sway', ex) + '</g>');
+    var worker = g('px-miner', ex) + g('pick', pk);
+    o.push('<g class="explorer" transform="translate(92 140)">' + g('beam', bm) + g('sway', [worker]) + '</g>');
     return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice">' + o.join('') + '</svg>';
   }
+
+  var depth = -1, lastFocus, lastScroll;
+  var depths = [['表土层',246],['鼹鼠小屋',402],['岩石层',478],['水晶洞',592],['熔岩层',708]];
+  var tour = document.querySelector('.px-tour');
+  var exit = document.querySelector('#mine-back');
+  var up = document.querySelector('#mine-up'), down = document.querySelector('#mine-down');
+  function visit(i) {
+    depth = i;
+    up.disabled = depth === 0;
+    down.disabled = depth === depths.length-1;
+    tour.querySelector('strong').textContent = depths[i][0];
+    dash.draw('sky');
+  }
+  window.PX_EXPLORE = function (button) {
+    lastFocus = button;
+    lastScroll = window.scrollY;
+    document.querySelector('.px').classList.add('exploring');
+    tour.hidden = false;
+    window.scrollTo(0,0);
+    visit(0); exit.focus({preventScroll:true});
+  };
+  exit.onclick = function () {
+    depth = -1;
+    tour.hidden = true;
+    document.querySelector('.px').classList.remove('exploring');
+    window.scrollTo(0,lastScroll);
+    dash.draw('sky');
+    (lastFocus.isConnected ? lastFocus : document.querySelector('.px-explore')).focus({preventScroll:true});
+  };
+  up.onclick = function () { visit(depth-1); };
+  down.onclick = function () { visit(depth+1); };
+  document.addEventListener('keydown',function(e) {
+    if (depth < 0) return;
+    if (e.key === 'Escape') exit.click();
+    if (e.key === 'ArrowUp') up.click();
+    if (e.key === 'ArrowDown') down.click();
+  });
 
   // camera: fit the surface scene into the header area, then follow the scroll down into the ground
   function view(el, made) {
@@ -281,38 +569,51 @@
     var hb = hd ? hd.getBoundingClientRect().bottom - box.top + 6 : vh * 0.4;
     hb = Math.min(Math.max(hb, 120), vh * 0.9);
     var s = Math.max(vw / 640, Math.min(2.5, hb / 120));
+    if (depth >= 0) s = Math.max(vw/420, vh/(depth === 4 ? 220 : 300));
     var visW = vw / s, visH = vh / s, x0 = 160 - visW / 2;
+    if (visW < 230 && depth >= 0) x0 = [112,160,215,158,158][depth] - visW / 2;
     var start = 160 - hb / s, end = Math.max(start, BOT - visH);
     var max = box.height - vh, sc = r.top - box.top;
     var p = max > 1 ? Math.min(1, Math.max(0, sc / max)) : 0;
-    var cam = start + (end - start) * p, d = cam - start;
+    var cam = depth >= 0 ? Math.min(BOT - visH, depths[depth][1] - visH/2) : start + (end - start) * p;
+    var d = cam - start;
     svg.setAttribute('viewBox', x0.toFixed(2) + ' ' + cam.toFixed(2) + ' ' + visW.toFixed(2) + ' ' + visH.toFixed(2));
     made.layers.forEach(function (L) { L.g.setAttribute('transform', 'translate(0 ' + (d * L.k).toFixed(2) + ')'); });
     var sh = hb / s, low = /t-(dusk|dawn)/.test(el.getAttribute('class') || '');
     // sun/moon: centre of the widest empty strip beside the header, so the title never covers it
-    var ox = vw / 2;
+    var ox = vw * (vw <= 620 ? .76 : .71);
     if (hd) {
-      var hr = hd.getBoundingClientRect(), lg = hr.left - r.left, rg = r.right - hr.right;
-      if (Math.max(lg, rg) > 110) ox = rg >= lg ? vw - rg / 2 : lg / 2;
+      var hr = hd.getBoundingClientRect(), rg = r.right - hr.right;
+      if (rg > 110) ox = vw - rg / 2;
     }
-    if (made.orb) made.orb.setAttribute('transform', 'translate(' + (x0 + ox / s - 256).toFixed(1) + ' ' + (start + sh * (low ? 0.6 : 0.3) - 34).toFixed(1) + ')');
+    var marker = vw < 620 ? x0 + visW - 31 : 214;
+    if (vw < 620 && landscape === 'island') marker += 3;
+    made.house.setAttribute('transform', 'translate(' + Math.round(marker) + ' 158)');
+    if (made.orb) made.orb.setAttribute('transform', 'translate(' + (x0 + ox / s - 256).toFixed(1) + ' ' + (start + sh * (vw <= 620 ? .45 : low ? 0.6 : 0.3) - 34).toFixed(1) + ')');
     if (made.shoot) made.shoot.setAttribute('transform', 'translate(' + (x0 + visW * 0.12).toFixed(1) + ' ' + (start + sh * 0.12).toFixed(1) + ')');
-    // explorer on the rope: hang it in the strip right of the panels, at the screen edge, so no panel covers it
-    var wk = document.querySelector('.px-week'), cr = hd ? hd.getBoundingClientRect().right : r.right - 40;
-    if (wk) cr = Math.max(cr, wk.getBoundingClientRect().right);
-    var gap = Math.max(0, r.right - cr - 4), ex = r.right - Math.max(10, Math.min(gap / 2, 60));
-    var tx = Math.round((x0 + (ex - r.left) / s) * 2) / 2;
-    var ey = Math.min(BOT - 62, Math.max(139, cam + visH * 0.42));
-    if (made.ex) made.ex.setAttribute('transform', 'translate(' + tx + ' ' + ey.toFixed(2) + ') scale(-1 1)');
-    if (made.winch) made.winch.setAttribute('transform', 'translate(' + (tx - 92) + ' 0)');
-    if (made.rope) { made.rope.setAttribute('x', tx - .5); made.rope.setAttribute('height', Math.max(1, ey - 139).toFixed(2)); }
+    var tourMode = depth >= 0;
+    var gap = Math.max(0, r.right - document.querySelector('main').getBoundingClientRect().right);
+    var scale = tourMode ? 1 : Math.max(0, Math.min(1, (gap - 6) / (16 * s)));
+    var ex = tourMode ? vw * .83 : vw - Math.min(gap / 2, 60) + 3 * scale * s;
+    var tx = Math.round((x0 + ex / s) * 2) / 2;
+    var anchor = vw <= 800 && !tourMode ? 158 : 138;
+    var yRatio = tourMode ? .42 : .34 + p * .29;
+    var ey = Math.min(BOT - 62, Math.max(anchor + 16, cam + visH * yRatio));
+    made.ex.setAttribute('transform', 'translate(' + tx + ' ' + ey.toFixed(2) + ') scale(' + -scale + ' ' + scale + ')');
+    made.winch.setAttribute('transform', 'translate(' + (tx - 92) + ' ' + (anchor - 138) + ')');
+    made.rope.setAttribute('x', tx - .5);
+    made.rope.setAttribute('y', anchor + 2);
+    made.rope.setAttribute('height', Math.max(1, ey - anchor - 1).toFixed(2));
     if (made.beam) made.beam.style.opacity = ey > 360 ? '1' : '0';
+    made.svg.querySelector('.balloon').style.visibility = d < 5 ? 'hidden' : 'visible';
+    document.dispatchEvent(new Event('px-camera'));
   }
 
   dash.draw('sky', {
     mount: function (el) {
       el.innerHTML = build();
       var made = { svg: el.querySelector('svg'), layers: [], raf: 0, ex: el.querySelector('.explorer'), winch: el.querySelector('.winchg'), rope: el.querySelector('.rope'), beam: el.querySelector('.beam'), orb: el.querySelector('.orb'), shoot: el.querySelector('.shootg') };
+      made.house = el.querySelector('.landmark');
       el.querySelectorAll('[data-k]').forEach(function (n) { made.layers.push({ g: n, k: +n.getAttribute('data-k') }); });
       made.on = function () { if (!made.raf) made.raf = requestAnimationFrame(function () { made.raf = 0; view(el, made); }); };
       document.addEventListener('scroll', made.on, true);
