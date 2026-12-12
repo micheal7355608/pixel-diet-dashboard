@@ -42,7 +42,7 @@
 
   function run(name, el) {
     var r = renderers[name];
-    if (!r) return;
+    if (!r || el.closest('.px-page[hidden]')) return;
     try {
       if (typeof r === 'function') { r(el); return; }
       var m = mounted.get(el);
@@ -106,8 +106,10 @@
     });
   }
 
-  var t = 0;
+  var t = 0, width = window.innerWidth;
   window.addEventListener('resize', function () {
+    if (window.innerWidth === width) return;
+    width = window.innerWidth;
     clearTimeout(t);
     t = setTimeout(dash.redraw, 120);
   });
