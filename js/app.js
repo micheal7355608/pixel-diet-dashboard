@@ -3,20 +3,46 @@
  * Each panel is an element with data-draw="name" in index.html; the functions below draw them
  * from dash.data('daily') and dash.data('meals') (see js/dash.js). Targets come from js/config.js.
  */
-window.PX_STATE = { sel: null, page: 'day', rv: 'day' };
+window.PX_STATE = { page: 'day', rv: 'day' };
 
 (function () {
   const T = window.PX_T, MEAL = window.PX_MEAL, MC = window.PX_MC, ORDER = window.PX_ORDER, S = window.PX_STATE;
   const fmt = d3.format(',');
   const num = (v) => (v == null || v === '') ? NaN : Number(v);
+  const proteinMin = +(T.protein * .9).toFixed(4);
+  const passMark = key => key === 'protein' ? proteinMin : T[key];
+  const proteinGap = value => fmt(+(proteinMin - value).toFixed(4));
   const mk = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
   const rows = () => { const d = dash.data('daily'); return d.status === 'ok' ? d.data : []; };
   const latest = () => rows().map(r => String(r.date)).sort().pop() || null;
   const localISO = d3.timeFormat('%Y-%m-%d');
   const today = () => localISO(new Date());
-  const selDate = () => S.sel || today();
+  const mealRows = () => { const d = dash.data('meals'); return d.status === 'ok' ? d.data : []; };
+  const latestRecord = now => d3.max([...rows(), ...mealRows()], r => r.date <= now ? r.date : undefined);
+  function selDate() {
+    const now = today();
+    if (S.sel === undefined && !['daily', 'meals'].some(k => dash.data(k).status === 'loading')) {
+      const last = latestRecord(now);
+      S.sel = last && last !== now ? last : null;
+    }
+    return S.sel || now;
+  }
   const isToday = () => selDate() === today();
-  const selRow = () => { const s = selDate(); return rows().find(r => String(r.date) === s) || null; };
+  const nutrients = ['kcal', 'protein_g', 'carb_g', 'fat_g'];
+  function rowFor(date) {
+    const daily = rows().find(r => r.date === date);
+    const missing = nutrients.filter(k => !Number.isFinite(num(daily?.[k])));
+    if (!missing.length) return daily;
+    const meals = mealRows().filter(r => r.date === date);
+    if (!meals.length) return daily || null;
+    const row = { date, ...daily };
+    for (const key of missing) {
+      const values = meals.map(r => num(r[key])).filter(Number.isFinite);
+      if (values.length) row[key] = +d3.sum(values).toFixed(2);
+    }
+    return row;
+  }
+  const selRow = () => rowFor(selDate());
   const D = (s) => new Date(s + 'T00:00:00Z');
   const iso = d3.utcFormat('%Y-%m-%d');
   const monday = (s) => { const d = D(s); d.setUTCDate(d.getUTCDate() - (d.getUTCDay() + 6) % 7); return iso(d); };
@@ -147,11 +173,11 @@ window.PX_STATE = { sel: null, page: 'day', rv: 'day' };
   const quips = chaseLines.map(() => 0);
   function chase(pet) {
     const now = performance.now();
-    const previous = now - lastTap > 6000 ? 0 : wanted;
-    wanted = Math.min(previous + 1, 5);
-    lastTap = now;
     const bubble = pet.querySelector('.px-say');
     let line = bubble.querySelector('.px-chase');
+    const previous = line && now - lastTap <= 6000 ? wanted : 0;
+    wanted = Math.min(previous + 1, 5);
+    lastTap = now;
     if (!line) {
       line = mk('span', 'px-secret px-chase');
       line.append(mk('span'), mk('span'));
@@ -208,7 +234,7 @@ window.PX_STATE = { sel: null, page: 'day', rv: 'day' };
 
   function savedDates() {
     const dates = new Set([today(), ...rows().map(r => r.date), ...mealRows().map(r => r.date)]);
-    dash.data('checkins').data.forEach(r => dates.add(r.date));
+    dash.data('checkins')?.data?.forEach(r => dates.add(r.date));
     try {
       for (let i = 0; i < localStorage.length; i++) {
         const match = /^px-(?:water|quests|chal)-(\d{4}-\d{2}-\d{2})$/.exec(localStorage.key(i));
@@ -238,8 +264,8 @@ window.PX_STATE = { sel: null, page: 'day', rv: 'day' };
     else if (late) { mood = 'sleepy'; say = '昨晚睡得有点晚，今晚早点休息吧。'; }
     else if (isFinite(k)) {
       mood = 'happy';
-      const gap = Math.round(T.protein - num(r.protein_g));
-      say = gap > 0 ? `今天的蛋白质还差 ${gap} 克。` : '饮食记录更新啦，点我聊聊天！';
+      const p = num(r.protein_g);
+      say = p < proteinMin ? `蛋白质还差 ${proteinGap(p)} 克达标。` : '饮食记录更新啦，点我聊聊天！';
     }
     if (!isToday()) say = window.PX_RECAP ? window.PX_RECAP(selDate()) : '正在回看存档。';
     if (S.page === 'home') say = '选个地方安家吧！';
@@ -268,20 +294,27 @@ window.PX_STATE = { sel: null, page: 'day', rv: 'day' };
       ? [`今晚 ${BED} 手机放远一点好吗`, '短视频不会跑，明天再刷也一样', '困了就睡，熬夜会让人更想吃东西']
       : ['今天也要把蛋白质吃够！', '喝口水吧，渴和饿容易搞混', '我是你的像素小螃蟹，负责盯你吃饭', '晚饭记得记上，我来结算', '起来走两圈，经验 +0（但身体会记得）'];
     const EGG = ['别戳啦！', '再戳我就……我就钻回壳里！', '……好吧你赢了，今天陪你一起控卡'];
-    el.onclick = event => {
-      if (event.target.closest('svg')) { chase(el); return; }
-      if (el.lines.length) { nextLine(el); return; }
+    let taps = 0, previousTap = 0;
+    function poke(body) {
+      const time = performance.now();
+      taps = body ? (time - previousTap <= 600 ? taps + 1 : 1) : 0;
+      previousTap = time;
+      if (body && (taps >= 3 || bubble.querySelector('.px-chase'))) {
+        chase(el);
+        return;
+      }
+      if (el.lines.length && (!body || !isToday())) { nextLine(el); return; }
       if (BEDM && window.PX_BED.poke()) return;
       if (!isToday() && S.page !== 'home') { window.PX_SAY(window.PX_RECAP(selDate())); return; }
       const P = window.PX_POKE = window.PX_POKE || { n: 0, t: 0, i: 0 };
       const now = Date.now(); P.n = now - P.t < 1500 ? P.n + 1 : 1; P.t = now;
       window.PX_SAY(P.n >= 4 ? EGG[Math.min(P.n - 4, EGG.length - 1)] : LINES[(P.i++) % LINES.length]);
-    };
+    }
+    el.onclick = event => poke(!!event.target.closest('svg'));
     el.onkeydown = e => {
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
-        if (e.key === 'Enter' && !el.lines.length) chase(el);
-        else bubble.click();
+        if (!e.repeat) poke(!el.lines.length);
       }
     };
   });
@@ -346,7 +379,7 @@ window.PX_STATE = { sel: null, page: 'day', rv: 'day' };
       const banner = document.querySelector('.px-capture');
       if (banner?.dataset.captured === id) banner.remove();
       document.querySelector('.px-fw')?.remove();
-      if (id !== 'water') window.PX_SAY('已撤回，今天完成了 ' + count + ' 项。');
+      if (id !== 'water') window.PX_SAY(`已撤回，${d === today() ? '今天' : d.slice(5).replace('-', '/')}完成了 ${count} 项。`);
       return;
     }
     captureFlag(id);
@@ -360,24 +393,23 @@ window.PX_STATE = { sel: null, page: 'day', rv: 'day' };
     Q.forEach(([id, name, hint]) => {
       const b = mk('button', 'px-q'); b.type = 'button'; b.dataset.quest = id;
       b.setAttribute('aria-pressed', !!st[id]);
-      b.disabled = !isToday() || !!from[id];
+      b.disabled = d > today() || (isToday() && !!from[id]);
       const t = mk('span');
-      const water = id === 'water' && isToday() && !st[id];
-      t.append(document.createTextNode(name), mk('small', null, from[id] ? '聊天已记录' : water ? '去记水量' : hint));
-      b.append(mk('span', 'bx', st[id] ? '✓' : water ? '↗' : ''), t);
+      const action = id === 'water' && !b.disabled ? (st.water ? '点一下撤回' : '点一下记满 8 杯') : hint;
+      t.append(document.createTextNode(name), mk('small', null, from[id] ? '聊天已记录' : action));
+      b.append(mk('span', 'bx', st[id] ? '✓' : ''), t);
       b.onclick = () => {
-        if (d !== today()) return rollover();
-        if (id === 'water') {
-          document.querySelector('#water').scrollIntoView({ block: 'nearest' });
-          const target = document.querySelector('#water .px-add:enabled') || document.querySelector('#water .px-subtract:enabled');
-          target?.focus({ preventScroll: true });
-          window.PX_SAY('按实际杯数打卡，喝满八杯会自动勾选。');
-          return;
+        if (d !== selDate() || d > today()) return rollover();
+        if (from[id]) window.PX_API.undoCheckin(d, id, from[id]);
+        else if (id === 'water') window.PX_API.toggleWater(d);
+        else {
+          const cur = qGet(d);
+          cur[id] = !cur[id];
+          qSet(d, cur);
+          refreshQuests(d, id);
         }
-        const cur = qGet(d); cur[id] = !cur[id]; qSet(d, cur);
-        refreshQuests(d, id);
         const q = el.querySelector(`[data-quest="${id}"]`);
-        if (cur[id]) q.classList.add('checked');
+        if (q.getAttribute('aria-pressed') === 'true') q.classList.add('checked');
         q.focus({ preventScroll: true });
       };
       el.append(b);
@@ -389,7 +421,6 @@ window.PX_STATE = { sel: null, page: 'day', rv: 'day' };
   });
 
   // ---------- game layer: day flags, level, achievements, review ----------
-  const mealRows = () => { const d = dash.data('meals'); return d.status === 'ok' ? d.data : []; };
   // A day counts toward calorie/protein goals once it is "closed": it's in the past, or dinner has been logged.
   const dayFlags = () => {
     const all = rows().slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
@@ -399,7 +430,7 @@ window.PX_STATE = { sel: null, page: 'day', rv: 'day' };
       const ds = String(r.date), k = num(r.kcal), p = num(r.protein_g), sh = num(r.sleep_h), b = toH(r.bedtime, false);
       const closed = isFinite(k) && (ds < now || dinners.has(ds));
       return { date: ds, k, p, sh, logged: isFinite(k), hasBed: isFinite(b), closed,
-        inK: closed && k <= T.kcalHi, pOK: closed && isFinite(p) && p >= T.protein * 0.9,
+        inK: closed && k <= T.kcalHi, pOK: closed && isFinite(p) && p >= proteinMin,
         early: isFinite(b) && b <= BEDH, slept7: isFinite(sh) && sh >= T.sleep };
     });
   };
@@ -487,16 +518,16 @@ window.PX_STATE = { sel: null, page: 'day', rv: 'day' };
     const { st, cups } = window.PX_QVIEW(date);
     const done = Q.filter(([id]) => st[id]).length;
     const meals = mealRows().filter(r => r.date === date);
-    const minutes = Math.round(flag?.sh * 60);
+    const minutes = Math.round(flag?.sh * 60), k = num(row.kcal), p = num(row.protein_g);
     add('日期', date.slice(5).replace('-', '/') + ' 周' + '日一二三四五六'[D(date).getUTCDay()]);
     add('餐食', meals.length ? meals.length + ' 餐' : '—');
-    add('热量', flag?.logged ? fmt(flag.k) + ' 千卡' : '—');
-    add('蛋白质', Number.isFinite(flag?.p) ? `${fmt(flag.p)} / ${T.protein} 克` : '—');
+    add('热量', Number.isFinite(k) ? fmt(k) + ' 千卡' : '—');
+    add('蛋白质', Number.isFinite(p) ? `${fmt(p)} / ${T.protein} 克` : '—');
     add('入睡至起床', row.bedtime && row.wake ? row.bedtime + ' – ' + row.wake : '—');
     add('睡眠', Number.isFinite(minutes) ? `${Math.floor(minutes / 60)} 小时${minutes % 60 ? ' ' + minutes % 60 + ' 分' : ''}` : '—');
     add('喝水', cups + ' / 8 杯');
     add('任务', done + ' / ' + Q.length + ' 项');
-    if (!flag?.logged) return '还没有当天的饮食记录，暂不评分。';
+    if (!flag?.logged) return Number.isFinite(k) ? '按已记录的餐食临时合计，待日汇总更新后结算。' : '还没有当天的饮食记录，暂不评分。';
     if (!flag.closed) return '已记录的餐食计入当天总量，晚餐记好后结算。';
     if (!flag.hasBed || !Number.isFinite(flag.sh) || !Number.isFinite(flag.p)) return '当天记录不完整，暂不评分。';
     const delta = Math.round(flag.k - T.kcalHi);
@@ -557,7 +588,7 @@ window.PX_STATE = { sel: null, page: 'day', rv: 'day' };
   });
 
   // ---------- today's panels ----------
-  window.PX_API = { T, fmt, mk, D, iso, toH, rows, mealRows, latest, selDate, selRow, today, isToday, dayFlags, streak, pick, qGet, qSet, refreshQuests, rollover };
+  window.PX_API = { T, fmt, mk, D, iso, toH, rows, mealRows, rowFor, proteinMin, proteinGap, latest, selDate, selRow, today, isToday, dayFlags, streak, pick, qGet, qSet, refreshQuests, rollover };
 
   dash.draw('tgt', (el) => { const v = T[el.dataset.k]; el.textContent = v == null ? '—' : fmt(v); });
   dash.draw('ideal', (el) => { el.textContent = `理想 ${BED}-${WAKE}`; });
@@ -573,8 +604,8 @@ window.PX_STATE = { sel: null, page: 'day', rv: 'day' };
   dash.draw('meal-count', el => {
     el.replaceChildren();
     const n = mealRows().filter(r => r.date === selDate()).length;
-    const last = latest();
-    if (!selRow() && last && !n) {
+    const last = !selRow() && !n ? latestRecord(today()) : null;
+    if (last) {
       const b = mk('button', 'px-link', '最近存档 ' + last.slice(5).replace('-', '/') + ' ›');
       b.type = 'button'; b.onclick = () => pick(last); el.append(b);
     } else el.textContent = n ? '已记录 ' + n + ' 餐' : '暂无餐食';
@@ -584,20 +615,19 @@ window.PX_STATE = { sel: null, page: 'day', rv: 'day' };
     const s = selDate(), start = monday(s), dates = savedDates();
     setArrow('.px-prev', dates.filter(d => d < start).reverse(), s);
     setArrow('.px-next', dates.filter(d => monday(d) > start), s);
-    const by = new Map(rows().map(r => [String(r.date), r]));
-    const open = new Set(dayFlags().filter(f => f.logged && !f.closed).map(f => f.date));
+    const closed = new Set(dayFlags().filter(f => f.closed).map(f => f.date));
     for (let i = 0; i < 7; i++) {
-      const d = D(start); d.setUTCDate(d.getUTCDate() + i); const ds = iso(d); const r = by.get(ds);
+      const d = D(start); d.setUTCDate(d.getUTCDate() + i); const ds = iso(d); const r = rowFor(ds);
       const b = mk('button', 'px-day'); b.type = 'button';
       b.setAttribute('aria-pressed', ds === s ? 'true' : 'false');
       const k = r ? num(r.kcal) : NaN;
-      const isOpen = open.has(ds) && k <= T.kcalHi;
+      const isOpen = !closed.has(ds) && k <= T.kcalHi;
       const st = mk('span', 'st');
       st.dataset.state = !isFinite(k) ? 'none' : k > T.kcalHi ? 'over' : isOpen ? 'pending' : 'ok';
       b.append(mk('span', 'w', '一二三四五六日'[i]), mk('span', 'n', d.getUTCDate()), st);
       b.setAttribute('aria-label', `${d.getUTCMonth() + 1}月${d.getUTCDate()}日` + (isFinite(k) ? `，${k} 千卡` + (k > T.kcalHi ? '，超标' : isOpen ? '，还没结算' : '，未超上限') : r ? '，只有睡眠记录' : '，没有饮食记录'));
       if (ds === today()) b.setAttribute('aria-current', 'date');
-      b.disabled = !dates.includes(ds);
+      b.disabled = ds > today() && !dates.includes(ds);
       b.onclick = () => {
         pick(ds);
         el.querySelector('[aria-pressed="true"]').focus({ preventScroll: true });
@@ -626,8 +656,8 @@ window.PX_STATE = { sel: null, page: 'day', rv: 'day' };
     stat('flame', '能量', fmt(k), '千卡', k, T.kcalHi,
       (k > T.kcalHi ? '超上限 ' : '距上限 ') + fmt(Math.round(Math.abs(k - T.kcalHi))), k > T.kcalHi);
     stat('egg', '蛋白质', fmt(p), '克', p, T.protein,
-      p < T.protein ? `还差 ${fmt(Math.round(T.protein - p))} 克` : `已达 ${T.protein} 克`);
-    stat('moon', '睡眠', Math.floor(duration / 60), '时 ' + duration % 60 + ' 分', sleep, T.sleep,
+      p < proteinMin ? `还差 ${proteinGap(p)} 克` : '✓ 达标');
+    stat('moon', '睡眠', Math.floor(duration / 60), Number.isFinite(duration) ? '时 ' + duration % 60 + ' 分' : '小时', sleep, T.sleep,
       sleep < T.sleep ? `还差 ${Math.round((T.sleep - sleep) * 60)} 分` : `已满 ${T.sleep} 小时`);
   });
 
@@ -637,13 +667,13 @@ window.PX_STATE = { sel: null, page: 'day', rv: 'day' };
   });
 
   dash.draw('chip', (el) => {
-    const r = selRow(); const v = r ? num(r[el.dataset.f]) : NaN; const t = T[el.dataset.k]; const u = el.dataset.u;
+    const r = selRow(); const v = r ? num(r[el.dataset.f]) : NaN; const t = passMark(el.dataset.k); const u = el.dataset.u;
     const s = state(v, t, el.dataset.dir); el.dataset.s = s;
     if (el.dataset.f === 'kcal' && s === 'good' && v < T.kcalLo) {
       el.textContent = '未超上限';
       return;
     }
-    el.textContent = s === 'none' ? '' : s === 'bad' ? '▲ 超出 ' + fmt(Math.round(v - t)) + ' ' + u : s === 'warn' ? '▼ 还差 ' + fmt(Math.round(t - v)) + ' ' + u : '✓ 达标';
+    el.textContent = s === 'none' ? '' : s === 'bad' ? '▲ 超出 ' + fmt(Math.round(v - t)) + ' ' + u : s === 'warn' ? '▼ 还差 ' + (el.dataset.k === 'protein' ? proteinGap(v) : fmt(Math.round(t - v))) + ' ' + u : '✓ 达标';
   });
 
   // segmented "health bar": 25 cells, red cells = over the target
@@ -659,9 +689,11 @@ window.PX_STATE = { sel: null, page: 'day', rv: 'day' };
     const filled = isFinite(v) ? Math.min(N, Math.round(v / step)) : 0;
     const tc = Math.round(t / step);
     const svg = d3.select(el).append('svg').attr('viewBox', `0 0 ${W} ${H}`).attr('height', H).attr('role', 'img')
-      .attr('aria-label', isFinite(v) ? `${fmt(v)}，目标 ${fmt(t)}` + (v > t ? `，超出 ${fmt(Math.round(v - t))}` : '') : '还没有数据');
+      .attr('aria-label', !isFinite(v) ? '还没有数据' : el.dataset.k === 'protein'
+        ? `${fmt(v)} 克，目标 ${fmt(t)} 克，${fmt(proteinMin)} 克达标`
+        : `${fmt(v)}，目标 ${fmt(t)}` + (v > t ? `，超出 ${fmt(Math.round(v - t))}` : ''));
     svg.append('rect').attr('x', 0).attr('y', 0).attr('width', W).attr('height', ch + 8).style('fill', '#000');
-    const s = state(v, t, dir);
+    const s = state(v, passMark(el.dataset.k), dir);
     const base = dir === 'min' && s !== 'good' ? '#ffcf55' : (el.dataset.c || '#479ddc');
     for (let i = 0; i < N; i++) {
       let c = '#5f574f';

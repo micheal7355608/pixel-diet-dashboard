@@ -81,7 +81,7 @@ svg{display:block;shape-rendering:crispEdges}
 .px-xp i.on{background:var(--yellow)}
 .px-lvname{font-size:13px}
 .px-lvname span{color:#ffdfa0}
-.px-pet{position:absolute;bottom:0;left:6px;display:flex;align-items:end;gap:12px;cursor:pointer}
+.px-pet{position:absolute;bottom:0;left:6px;display:flex;align-items:end;gap:12px;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-tap-highlight-color:transparent}
 .px-pet svg{display:block;width:112px;height:auto;animation:pxbob 1.2s steps(2) infinite;flex:none}
 .px-say{text-wrap:balance;width:268px;height:68px;margin-bottom:28px;position:relative;display:flex;align-items:center;padding:5px 20px 5px 14px;font-weight:650;background:var(--paper);border:3px solid var(--ink);box-shadow:4px 4px var(--shadow);line-height:1.5;overflow-wrap:anywhere}
 .px-say:before,.px-say:after{content:"";position:absolute;width:12px;height:15px;background:var(--navy);right:100%;bottom:12px;clip-path:polygon(0 33%,50% 33%,50% 0,100% 0,100% 100%,50% 100%,50% 67%,0 67%)}

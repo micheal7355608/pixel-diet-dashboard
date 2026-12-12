@@ -23,16 +23,30 @@
   const ckRows = () => { const s = dash.data('checkins'); return s && s.status === 'ok' && Array.isArray(s.data) ? s.data : []; };
   const ckOf = (r) => { let it = String(r.item || '').trim().toLowerCase(); it = ITEM_ALIAS[it] || it; const v = num(r.value); return [String(r.date || '').trim(), it, isFinite(v) ? v : 1]; };
   // later rows win, so a correction is just a new row
-  window.PX_CHECK = (d) => { const out = {}; ckRows().forEach(r => { const [ds, it, v] = ckOf(r); if (ds === d && it) out[it] = v; }); return out; };
+  function checkins(d) {
+    const values = {}, revision = {}, count = {};
+    const ignored = A.qGet(d).ignored || {};
+    for (const row of ckRows()) {
+      const [date, id, value] = ckOf(row);
+      if (date !== d || !id) continue;
+      count[id] = (count[id] || 0) + 1;
+      revision[id] = `${count[id]}:${value}`;
+      values[id] = ignored[id] === revision[id] ? 0 : value;
+    }
+    return { values, revision };
+  }
+  window.PX_CHECK = d => checkins(d).values;
   // every date the chat log marks an item done
   const ckDates = (item) => { const out = new Set(); ckRows().forEach(r => { const [ds, it, v] = ckOf(r); if (it === item && ds) { if (v >= 1) out.add(ds); else out.delete(ds); } }); return [...out]; };
   // what the quest board shows: a tap on this device OR a check-in from chat
   window.PX_QVIEW = (d) => {
-    const st = Object.assign({}, A.qGet(d)), c = window.PX_CHECK(d), from = {};
-    const cups = cupsOn(d);
+    const st = { ...A.qGet(d) }, { values, revision } = checkins(d), from = {};
+    const chat = chatCups(d, values), cups = cupsOn(d, chat);
     st.water = cups >= CUPS;
-    if (chatCups(d) >= CUPS) from.water = 1;
-    ['steps', 'prot', 'phone'].forEach(k => { if ((c[k] || 0) >= 1) { st[k] = true; from[k] = 1; } });
+    if (chat >= CUPS) from.water = revision.water;
+    for (const id of ['steps', 'prot', 'phone']) {
+      if (values[id] >= 1) { st[id] = true; from[id] = revision[id]; }
+    }
     return { st, from, cups };
   };
   // draw a pixel picture from rows of letters; '.' is empty
@@ -180,7 +194,7 @@
     mealsOf(d).forEach(r => { if (fed.includes(r.meal)) { k += num(r.kcal) || 0; p += num(r.protein_g) || 0; } });
     return { fed, k, p };
   };
-  const moodOf = (s, all) => !s.fed.length ? 'idle' : s.k > T.kcalHi ? 'over' : s.p >= T.protein * 0.9 ? 'flex' : (all && s.k >= T.kcalLo) ? 'full' : 'yum';
+  const moodOf = (s, all) => !s.fed.length ? 'idle' : s.k > T.kcalHi ? 'over' : s.p >= A.proteinMin ? 'flex' : (all && s.k >= T.kcalLo) ? 'full' : 'yum';
   // the crab's tummy grows a little with every meal
   const bellyOf = (k) => (1 + 0.16 * Math.min(1.3, Math.max(0, k) / T.kcalHi)).toFixed(3);
   const crabSvg = (f) => sprite(CRAB[f] || CRAB.idle, CPAL, 8);
@@ -254,7 +268,6 @@
     const crab = mk('div', 'px-fcrab'); crab.dataset.r = mood; crab.dataset.drop = '1';
     const body = mk('div', 'px-fbody'); body.innerHTML = crabSvg(fx ? 'open' : mood); body.style.setProperty('--belly', fx ? fx.prev : belly);
     crab.append(body, mk('small', null, list.length ? (all ? '全部尝过啦！' : '把饭菜拖给我') : '等你记下三餐'));
-    const right = mk('div');
     const chips = mk('div', 'px-fchips');
     if (!list.length) chips.append(mk('p', 'px-empty', '这一天没有餐食记录。'));
     list.forEach(r => {
@@ -266,31 +279,46 @@
       if (eaten) b.disabled = true; else dragFeed(b, (pt, zone) => feedOne(d, r.meal, pt, zone));
       chips.append(b);
     });
-    right.append(chips);
+    wrap.append(crab, chips);
+    el.append(wrap);
     if (list.length) {
       const sum = mk('div', 'px-fsum');
-      const count = list.filter(r => s.fed.includes(r.meal)).length;
-      const kcal = num(A.selRow()?.kcal);
       sum.setAttribute('role', 'status');
-      sum.append(mk('b', null, `已喂 ${count} / ${list.length} 餐`));
-      if (isFinite(kcal)) sum.append(document.createTextNode(`　全天 ${fmt(kcal)} 千卡`));
-      const bar = mk('div', 'px-fbar');
-      list.forEach((r, i) => {
-        const cell = mk('i', i < count ? 'on' : '');
-        if (fx && i === count - 1 && !reduced()) cell.classList.add('new');
-        bar.append(cell);
-      });
-      sum.append(bar);
+      const count = list.filter(r => s.fed.includes(r.meal)).length;
       const row = mk('div', 'px-frow'), rb = mk('button', 'px-link', '重新喂食');
+      const meals = mk('div', 'px-fbar meals');
+      for (let i = 0; i < list.length; i++) meals.append(mk('i', i < count ? 'on' : ''));
+      row.append(mk('b', null, `已喂 ${count} / ${list.length} 餐`), meals);
+      const kcal = num(A.selRow()?.kcal);
+      if (Number.isFinite(kcal)) row.append(mk('span', null, `已记 ${fmt(kcal)} 千卡`));
       rb.type = 'button'; rb.disabled = !count || feeding;
       rb.onclick = () => {
         if (feeding) return;
         lsSet(fedKey(d), []); dash.draw('feed'); say('再来一遍，哪餐先上？');
         el.querySelector('.px-fchip')?.focus({ preventScroll: true });
       };
-      row.append(sum, rb); right.append(row);
+      row.append(rb);
+      sum.append(row);
+      function meter(icon, label, value, target, unit) {
+        const line = mk('div', 'px-fmeter ' + icon);
+        const pic = mk('i'), amount = mk('span'), bar = mk('div', 'px-fbar');
+        pic.innerHTML = window.PX_ICON(icon);
+        amount.append(mk('b', null, fmt(+value.toFixed(2))), ` / ${fmt(target)} ${unit}`);
+        const energy = icon === 'flame', goal = energy ? 16 : 20;
+        const fill = Math.round(value / target * goal);
+        for (let i = 0; i < 20; i++) {
+          const cell = mk('i', i < fill ? 'on' : '');
+          if (energy && i >= goal && value > target && i < Math.max(fill, goal + 1)) cell.className = 'over';
+          if (fx && i === Math.min(fill, 20) - 1 && !reduced()) cell.classList.add('new');
+          bar.append(cell);
+        }
+        line.append(pic, mk('strong', null, label), amount, bar);
+        sum.append(line);
+      }
+      meter('flame', '已喂热量', s.k, T.kcalHi, '千卡');
+      meter('egg', '蛋白质', s.p, T.protein, '克');
+      el.append(sum);
     }
-    wrap.append(crab, right); el.append(wrap);
     if (fx) playFeed(crab, body, fx, mood, belly);
   });
   // drag a chip onto the feeding crab (or the crab at the top); a plain tap feeds too
@@ -738,15 +766,35 @@
   // ================= 4. 喝水打卡 =================
   const CUPS = 8, wKey = (d) => 'px-water-' + d;
   const cupSvg = (on) => sprite(['X......X', 'XWWWWWWX', 'XWWWWWWX', '.XWWWWX.', '.XWWWWX.', '.XWWWWX.', '..XXXX..'].map((r, i) => on ? r.replace(/W/g, i === 1 ? 'S' : 'W') : r.replace(/W/g, 'E')), { X: '#1d2b53', W: '#29adff', S: '#c7f0ff', E: '#fff' }, 4);
-  const chatCups = d => Math.max(0, Math.min(CUPS, Math.round(window.PX_CHECK(d).water || 0)));
-  const cupsOn = d => Math.max(chatCups(d), Math.min(CUPS, Number(lsGet(wKey(d), A.qGet(d).water ? CUPS : 0)) || 0));
-  function setWater(d, n) {
-    if (d !== today()) return A.rollover();
+  const chatCups = (d, values = window.PX_CHECK(d)) => Math.max(0, Math.min(CUPS, Math.round(values.water || 0)));
+  const cupsOn = (d, chat = chatCups(d)) => Math.max(chat, Math.min(CUPS, Number(lsGet(wKey(d), A.qGet(d).water ? CUPS : 0)) || 0));
+  A.undoCheckin = (d, id, revision) => {
+    const q = A.qGet(d);
+    q.ignored = { ...q.ignored, [id]: revision };
+    q[id] = false;
+    if (id === 'water') {
+      const n = q.beforeWater ?? Math.min(lsGet(wKey(d), 0), CUPS - 1);
+      delete q.beforeWater;
+      lsSet(wKey(d), n);
+    }
+    A.qSet(d, q);
+    if (id === 'water') dash.draw('water');
+    A.refreshQuests(d, id);
+    if (id === 'water') say('已在本机撤回这项打卡。');
+  };
+  A.toggleWater = d => {
+    const restore = A.qGet(d).beforeWater ?? CUPS - 1;
+    setWater(d, cupsOn(d) === CUPS ? Math.max(chatCups(d), restore) : CUPS, true);
+  };
+  function setWater(d, n, manual = false) {
+    if (d !== A.selDate() || d > today()) return A.rollover();
     const was = cupsOn(d);
     if (n < chatCups(d) || n > CUPS || n === was) return;
-    lsSet(wKey(d), n);
     const q = A.qGet(d);
+    if (manual && n === CUPS) q.beforeWater = was;
+    else delete q.beforeWater;
     q.water = n === CUPS;
+    lsSet(wKey(d), n);
     A.qSet(d, q);
     dash.draw('water');
     A.refreshQuests(d, 'water');
@@ -758,13 +806,13 @@
   dash.draw('water', el => {
     const focused = document.activeElement?.dataset.water;
     el.replaceChildren();
-    const d = A.selDate(), n = cupsOn(d), chat = chatCups(d);
+    const d = A.selDate(), chat = chatCups(d), n = cupsOn(d, chat);
     const row = mk('div', 'px-cups');
     row.setAttribute('role', 'group'); row.setAttribute('aria-label', `已喝 ${n} 杯水`);
     for (let i = 0; i < CUPS; i++) {
       const b = mk('button', 'px-cup');
       b.type = 'button'; b.innerHTML = cupSvg(i < n); b.dataset.water = i;
-      b.disabled = !A.isToday() || i < chat;
+      b.disabled = d > today() || i < chat;
       b.setAttribute('aria-label', b.disabled ? `第 ${i + 1} 杯，${i < chat ? '聊天已记' : i < n ? '已喝' : '未喝'}` :
         i < n ? `撤回到 ${i} 杯` : `喝到第 ${i + 1} 杯`);
       b.onclick = () => setWater(d, i < n ? i : i + 1);
@@ -775,7 +823,7 @@
     label.append(mk('strong', null, '喝水'), mk('b', null, `${n} / ${CUPS} 杯`));
     if (chat) label.append(mk('small', null, `聊天已记 ${chat} 杯`));
     left.append(label, row); el.append(left);
-    if (!A.isToday()) { el.append(mk('span', 'px-archive', '当日记录')); return; }
+    if (d > today()) { el.append(mk('span', 'px-archive', '当日记录')); return; }
     const minus = mk('button', 'px-subtract', '−');
     minus.type = 'button'; minus.setAttribute('aria-label', '减一杯');
     minus.dataset.water = 'minus'; minus.disabled = n <= chat;
@@ -876,8 +924,9 @@
     const d = A.selDate(), st = chalState(d), i = idxOf(d), c = CARDS[i], r = rarOf(i);
     const box = mk('div', 'px-card'), card = cardEl(i, st), txt = mk('div');
     if (!A.isToday()) {
-      card.disabled = true;
       card.disabled = !st.done;
+      txt.append(mk('h3', null, st.open ? c[0] : '当日挑战'), mk('p', null, st.open ? c[1] : d > today() ? '当天可以翻开。' : '当天没有翻开挑战卡。'));
+      if (st.done) txt.append(mk('span', 'done', st.chat ? `✓ 聊天里记的 +${XP_CARD} XP` : `✓ 完成 +${XP_CARD} XP`));
     } else if (!st.open) {
       txt.append(mk('h3', null, '今天会抽到什么？'), mk('p', null, '每天一张，完成可得 15 经验。'));
       let busy = false;
@@ -927,7 +976,7 @@
 
   // ================= 6. 回看某一天 =================
   window.PX_RECAP = (ds) => {
-    const r = A.rows().find(x => String(x.date) === ds); if (!r) return md(ds) + '：这天没有记录。';
+    const r = A.rowFor(ds); if (!r) return md(ds) + '：这天没有记录。';
     const f = A.dayFlags().find(x => x.date === ds) || {}, k = num(r.kcal), p = num(r.protein_g);
     let a = md(ds) + '：';
     if (!isFinite(k)) a += '这天只记了睡眠。';
@@ -939,7 +988,7 @@
     if (isFinite(k) && f.closed && isFinite(p)) {
       const best = ms.slice().sort((x, y) => num(y.protein_g) - num(x.protein_g))[0];
       const bit = best ? `${MEAL[best.meal] || best.meal}的蛋白质最多（${fmt(num(best.protein_g))} 克）` : '';
-      a += p >= T.protein ? (bit ? bit + '，全天够了。' : '蛋白质够了。') : (bit ? bit + '，' : '') + `全天还差 ${fmt(Math.round(T.protein - p))} 克蛋白质。`;
+      a += p >= A.proteinMin ? (bit ? bit + '，全天达标了。' : '蛋白质达标了。') : (bit ? bit + '，' : '') + `还差 ${A.proteinGap(p)} 克蛋白质达标。`;
     }
     const b = A.toH(r.bedtime, false);
     if (isFinite(b)) {
@@ -949,5 +998,26 @@
     return a;
   };
 
-  ['quests', 'quest-count', 'water', 'challenge', 'level', 'summary'].forEach(n => dash.draw(n));
+  let ckSig = '';
+  function ckRedraw() {
+    const sig = JSON.stringify([dash.data('checkins')?.status, ckRows().map(ckOf)]);
+    if (sig === ckSig) return;
+    ckSig = sig;
+    ['week', 'quests', 'quest-count', 'water', 'water-count', 'challenge', 'level', 'review'].forEach(n => dash.draw(n));
+  }
+  ckRedraw();
+  dash.draw('summary');
+  if (typeof dash.onData === 'function') dash.onData(ckRedraw);
+  let tries = 0;
+  function ckPoll() {
+    ckRedraw();
+    if (++tries < 40) setTimeout(ckPoll, 750);
+  }
+  setTimeout(ckPoll, 300);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return;
+    if (location.protocol !== 'file:' && dash.reloadSource && !dash.onData) {
+      dash.reloadSource('checkins').then(ckRedraw);
+    } else ckRedraw();
+  });
 })();

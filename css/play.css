@@ -16,11 +16,20 @@
 .px-fchip small{font-weight:400;font-size:12px;color:#3b3540}
 .px-fchip[data-eaten="1"]{background:#e6e1dc;color:#5f574f;box-shadow:none;border-style:dashed;cursor:default;text-decoration:line-through}
 .px-fghost{position:fixed;z-index:70;pointer-events:none;transform:translate(-50%,-50%) rotate(-6deg);opacity:.92}
-.px-fsum{font-size:13px}
-.px-fbar{display:flex;gap:4px;margin-top:5px}
-.px-fbar i{flex:1;height:7px;background:var(--rule)}
-.px-fbar i.on{background:var(--orange)}
-.px-frow{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px;justify-content:space-between}
+.px-fsum{font-size:13px;margin-top:15px;border-top:2px dashed var(--rule)}
+.px-frow{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.px-frow span{color:var(--ink2)}
+.px-fmeter{display:grid;grid-template-columns:18px auto 1fr;align-items:center;gap:5px 7px}
+.px-fmeter+.px-fmeter{margin-top:10px}
+.px-fmeter span{text-align:right;color:var(--ink2)}
+.px-fmeter b{font:18px/1 var(--pixel);color:var(--ink)}
+.px-fbar{display:flex;gap:2px;grid-column:1/-1}
+.px-fbar.meals{flex:1;max-width:90px;gap:4px}
+.px-fbar i{flex:1;height:9px;background:var(--rule)}
+.px-fbar i.on,.px-fbar i.over{background:var(--orange);box-shadow:inset 0 3px #fff5}
+.px-fbar i.over{background:var(--red)}
+.egg .px-fbar i.on,.px-fbar.meals i.on{background:#42ae7a}
+.flame .px-fbar i:nth-child(16){box-shadow:2px 0 var(--ink)}
 .px-spots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .px-duel{position:absolute;top:50%;left:50%;width:clamp(45px,5vw,72px);height:auto;max-width:none;overflow:visible;translate:-74% -50%;scale:-1 1;pointer-events:none;filter:drop-shadow(0 2px 0 #261e3e) drop-shadow(0 0 2px #221834aa);animation:px-draw 2s steps(4) both}
 .px-pose{animation:px-stance 2s steps(3) both;transform-origin:0 10px}
@@ -261,7 +270,7 @@ body:has(.exploring) .px-toast{bottom:calc(92px + env(safe-area-inset-bottom))}
   .px-bedchip[data-m=soon]:before{content:'放手机'}
   .px-cup{height:31px}
   .px-subtract{width:40px}
-  .px-frow{gap:2px}
+  .px-frow{gap:6px}
   .px-frow .px-link{font-size:13px}
   .px-card{gap:12px}
   .px-fcrab{padding:8px 4px}
@@ -273,6 +282,7 @@ body:has(.exploring) .px-toast{bottom:calc(92px + env(safe-area-inset-bottom))}
   .px-cup{padding-inline:1px}
   .px-feed{grid-template-columns:85px minmax(0,1fr);gap:9px}
   .px-fchip{font-size:13px}
+  .px-fbar.meals{display:none}
   .px-bedchip{font-size:11px}
   .px-exhibit{gap:2px;padding-inline:1px}
   .px-exhibit svg{width:14px}
