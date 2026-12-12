@@ -108,25 +108,83 @@
     art.push('</g>');
     return '<svg viewBox="0 0 100 84">'+art.join('')+'</svg>';
   }
+  function monkeyKing() {
+    const palette = { K:'#301b36', B:'#7c3730', O:'#ce672a', L:'#fff7ac', Y:'#ffc230',
+      P:'#f6ad75', T:'#ffdb98', R:'#e3312e', D:'#31549a', W:'#fffcea' };
+    const rows = [
+      '........KK..KKK.......',
+      '.....KK.KBKKBBKK.KK...',
+      '.....KBKBBOOOOBBKOK...',
+      '......KBOOOOLOOOOBK...',
+      '.....KBBOOOOOOOOOBK...',
+      '....KKYYYYYYYYYYYYKK..',
+      '....KYLLOYYYLLYOLLYK..',
+      '..KKKBBBBBOOOBBBBBKK..',
+      '.KPPKBOPPPBBPPPPPOBK..',
+      '.KPBKBPPKKPPPPKKPPBK..',
+      '.KPPKBPPWKKPPWKKPPBK..',
+      '..KKBBPPPKKPPPKKPPBK..',
+      '....KBOOPPPTTTTTTPOK..',
+      '.....KBBPTTTBBTTTTTK..',
+      '......KKPTTTTTTTKTTK..',
+      '.....KRRKPTKKKKKTPK...',
+      '....KRRRRLPPPPPPKK....',
+      '.....KRRYRRRRRYRK.....',
+      '......KYOYLLYYBPKK....',
+      '.....KODYYLYYOOKPPK...',
+      '....KBPPOBBBBBK.KKK...',
+      '....KKKYYOKYYOKK......',
+      '....KDDDYYKOOYDDK.....',
+      '...KDDDKKK.KKDDDK.....',
+      '...KBBK.....KBBKKK....',
+      '..KKKBKK....KKBBBBK...',
+      '..KKKKKK....KKKKKKK...'
+    ];
+    const art = [];
+    rows.forEach((row, y) => {
+      for (let x = 0; x < row.length;) {
+        const color = palette[row[x]];
+        let end = x + 1;
+        while (row[end] === row[x]) end++;
+        if (color) block(art, 29+x, 3+y, end-x, 1, color);
+        x = end;
+      }
+    });
+    return g('px-monkey', art);
+  }
+
   const air = document.querySelector('.px-air');
   const littleCloud = document.querySelector('.px-cloud');
-  function scenery(cls, svg, duration) {
-    air.querySelector('.'+cls)?.remove();
+  function scenery(cls, svg, duration, host = air) {
+    host.querySelector('.'+cls)?.remove();
     const el = document.createElement('span');
     el.className = 'px-secret '+cls;
     el.innerHTML = svg;
-    air.append(el);
+    el.setAttribute('aria-hidden','true');
+    host.append(el);
     setTimeout(() => el.remove(), duration);
   }
   document.querySelector('.px-lv').onclick = () => scenery('px-goldtree', goldTree(), 4400);
-  littleCloud.onclick = () => scenery('px-nimbus', '<svg viewBox="0 0 52 18">' +
-    '<path fill="#ffe789" d="M0 13h32v2H0zM7 10h24v1H7zM13 16h27v1H13z"/>' +
-    '<path fill="#dd8523" d="M20 10h5V7h6V4h4V1h9v3h4v3h3v7h-4v2H24v-2h-4z"/>' +
-    '<path fill="#ffd743" d="M22 11h5V8h6V5h4V2h6v3h4v3h3v5h-5v2H25v-2h-3z"/>' +
-    '<path fill="#fffbc5" d="M26 9h5V8h3v3h-2v1h-2v-2h-4zM36 6h2V4h5v2h2v4h-5V8h3V7h-5v4h-2zM44 12h4v1h-4z"/></svg>', 2300);
-  document.querySelector('.px-top').addEventListener('click', e => {
-    if (e.target === e.currentTarget) littleCloud.click();
-  });
+  littleCloud.onclick = () => scenery('px-nimbus', `<svg viewBox="0 0 64 42">
+    <path fill="#ffef9e" d="M0 36h32v2H0zM7 32h26v1H7zM14 39h21v1H14z"/>
+    <path fill="#b75527" d="M13 35h6v-3h5v-3h6v-3h12v3h5v-4h9v2h4v3h3v7h-4v2H43v2H28v-2H13Z"/>
+    <path fill="#ffbc18" d="M14 36h6v-3h5v-3h6v-3h10v3h7v-4h7v2h4v3h3v5h-4v2H42v2H29v-2H14Z"/>
+    <path fill="#ffeb66" d="M20 35h6v-4h7v-2h6v2h10v-4h5v2h4v3h3v3h-7v2H38v2h-6v-2H20Z"/>
+    <path fill="#fff8ca" d="M23 34h4v-3h6v2h-3v2h-7zM36 32h7v2h-5v2h3v1h-6v-3h1zM47 30h3v-3h4v2h3v4h-5v-2h3v-1h-4v5h-4z"/>
+    <g class="px-rider">
+      <path fill="none" stroke="#713232" stroke-width="3" d="M36 26h-9v-2h-4v-6h5v3"/>
+      <path fill="none" stroke="#f78d39" d="M36 26h-9v-2h-4v-6h5v3"/>
+      <g transform="translate(18 28) rotate(-23)">
+        <path fill="#92252f" d="M0 0h42v2H0z"/><path fill="#ffdc4a" d="M0 0h5v2H0zM37 0h5v2h-5z"/>
+      </g>
+      <g class="px-scarf">
+        <path fill="#af2031" d="M37 18h-9v-2h-5v-2h-8v2H9v3h7v-2h5v2h4v2h12z"/>
+        <path fill="#ff4641" d="M34 18h-6v-2h-4v-2h-9v1h7v2h4v2h8z"/>
+      </g>
+      ${monkeyKing()}
+    </g>
+    <path class="px-stardust" fill="#fffbc6" d="M9 23h2v4H9zM8 24h4v2H8zM2 32h2v2H2zM18 11h2v2h-2zM53 17h2v6h-2zM51 19h6v2h-6z"/>
+  </svg>`, 3000, littleCloud.parentElement);
 
   function landmark(map) {
     var a = [], wood = '#683f34', dark = '#292940';
@@ -191,10 +249,11 @@
   }
 
   function seashore(a) {
-    var waves=[], sun=[], random=rng(88);
-    block(a,X0,117,640,41,'var(--sea)');
-    block(a,X0,132,640,16,'var(--surf)');
-    block(a,X0,148,640,10,'var(--foam)');
+    var sea=[], waves=[], sun=[], random=rng(88);
+    block(sea,X0,117,640,41,'var(--sea)');
+    block(sea,X0,132,640,16,'var(--surf)');
+    block(sea,X0,148,640,10,'var(--foam)');
+    a.push(g('sea',sea));
     for (var j=0;j<110;j++) block(waves,X0+Math.floor(random()*634),118+Math.floor(random()*37),3+Math.floor(random()*10),1,'var(--foam)');
     for (var p=0;p<8;p++) block(sun,90+(p*7)%16,120+p*4,4+p,1,'#ffdf91');
     a.push(g('wave',waves),g('reflection',sun));
@@ -459,8 +518,8 @@
     R(pk, 4, 12, 1, 2, 'pkh'); R(pk, 5, 11, 1, 1, 'pkh'); R(pk, 6, 10, 1, 1, 'pkh'); R(pk, 7, 9, 1, 1, 'pkh');
     R(pk, 6, 7, 2, 1, 'pkm'); R(pk, 7, 8, 2, 1, 'pkm'); R(pk, 8, 9, 2, 1, 'pkm');
     R(pk, 5, 6, 1, 1, 'pkt'); R(pk, 10, 10, 1, 1, 'pkt');
-    ex.push(g('pick', pk));
-    o.push('<g class="explorer" transform="translate(92 140)">' + g('beam', bm) + g('sway', ex) + '</g>');
+    var worker = g('px-miner', ex) + g('pick', pk);
+    o.push('<g class="explorer" transform="translate(92 140)">' + g('beam', bm) + g('sway', [worker]) + '</g>');
     return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice">' + o.join('') + '</svg>';
   }
 

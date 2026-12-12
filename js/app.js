@@ -27,6 +27,7 @@ window.PX_STATE = { sel: null, page: 'day', rv: 'day' };
   }
   function pick(date) {
     clearEffects();
+    if (date !== selDate()) setBonfire(false);
     S.sel = date === today() ? null : date;
     dash.redraw();
     if (S.page !== 'stats' && S.page !== 'home' && window.PX_RECAP) window.PX_SAY(window.PX_RECAP(date));
@@ -173,11 +174,15 @@ window.PX_STATE = { sel: null, page: 'day', rv: 'day' };
   }
   const sleep = document.querySelector('#sleep');
   sleep.ontoggle = () => { if (sleep.open) dash.draw('sleep-tl'); };
-  document.querySelector('.px-bonfire').onclick = event => {
+  const bonfire = document.querySelector('.px-bonfire');
+  function setBonfire(lit) {
+    bonfire.setAttribute('aria-pressed', lit);
+    bonfire.setAttribute('aria-label', lit ? '篝火已点燃，重温点燃动画' : '点燃篝火');
+    if (!lit) document.querySelector('.px-lit')?.remove();
+  }
+  bonfire.onclick = () => {
     if (document.querySelector('.px-lit')) return;
-    const fire = event.currentTarget;
-    fire.setAttribute('aria-pressed', 'true');
-    fire.setAttribute('aria-label', '篝火已点燃，重温点燃动画');
+    setBonfire(true);
     const sign = moment(document.body, 'position:fixed;inset:48% 0 auto;', 2600);
     sign.classList.add('px-lit');
     sign.setAttribute('role', 'status');
@@ -188,6 +193,7 @@ window.PX_STATE = { sel: null, page: 'day', rv: 'day' };
   function rollover() {
     if (lastDay === today()) return;
     lastDay = today();
+    if (!S.sel) setBonfire(false);
     if (S.sel === lastDay) S.sel = null;
     dash.redraw();
   }

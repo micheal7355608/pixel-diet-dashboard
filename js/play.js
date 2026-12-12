@@ -57,22 +57,102 @@
   };
   const center = (el) => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
 
+  const loam = ['221323112213','113221022112','201113212331','121220112211',
+    '312211233102','221322212112','102231112230','312112012212',
+    '221202312123','113321223211','120212112310','232113221122'];
+  const rock = ['222103332220','110021112211','003222201100','231112003322',
+    '211100221112','100332211100','032211100221','222110032211',
+    '110003222100','003221110032','321111003222','211000222111'];
+  const ore = ['222103332220','115521112211','054422201150','234112003544',
+    '211100221142','100332511100','032215540221','222114403211',
+    '110003222150','005521110544','324411003242','211000222111'];
+  const flow = ['002211122100','012331012211','221210002322','311200112213',
+    '221111232112','013223221000','012113211110','112100002321',
+    '232210112131','112311232112','001222111122','011210100132'];
+  const turf = ['455554454555','444545444454','144424144114','214210124211', ...loam.slice(4)];
+  const blocks = {
+    grass: [turf, '#583c30 #805134 #a76642 #d49154 #528833 #92cb48', '#4c802b #67a738 #83ba43 #b3d94f'],
+    snow: [turf, '#584238 #896356 #ab7350 #c09074 #93c8e9 #f5ffff', '#b0d5f2 #caebff #e8f7ff #ffffff'],
+    sand: [loam, '#aa7147 #d89b53 #f6c976 #ffe6a2'],
+    dirt: [loam, '#562d25 #8e442b #b96338 #e29254'],
+    clay: [loam, '#44212a #713534 #955044 #be6e56'],
+    stone: [rock, '#434451 #676475 #9896a1 #c7c5c8'],
+    slate: [rock, '#272135 #443d52 #605a75 #938aab'],
+    basalt: [rock, '#16142a #2c223c #47344e #604159'],
+    gold: [ore, '#343042 #645665 #92807b #baac8d #ffb320 #fff091'],
+    iron: [ore, '#363344 #5c5360 #81747c #ae9095 #cbc3be #ffecd6'],
+    blue: [ore, '#152141 #30345e #47538e #6675ab #26cafa #bcfffe'],
+    rose: [ore, '#331e4a #533253 #824d79 #a96592 #ff6fa9 #ffe1ed'],
+    purple: [ore, '#23154a #422868 #725197 #9774ba #bf8bff #f7e6ff'],
+    water: [flow, '#1d518d #287dc3 #4cb8ed #b1f4ff'],
+    lava: [flow, '#5d1625 #df2230 #ff6b12 #ffef55']
+  };
+  const layers = {
+    u1:'dirt', u2:'clay', peb:'stone', u3:'stone', u4:'slate', u5:'basalt',
+    pool:'water', sea:'water', path:'sand', oreg:'gold', gold:'gold', orei:'iron',
+    oreb:'blue', cr1:'blue', cr2:'rose', cr3:'purple', vein:'lava', lava:'lava', lava2:'lava'
+  };
+
+  function materialAt(x, y) {
+    const svg = document.querySelector('.px-sky > svg');
+    if (!svg) return;
+    svg.style.pointerEvents = 'visiblePainted';
+    const stack = document.elementsFromPoint(x, y);
+    svg.style.removeProperty('pointer-events');
+    for (const el of stack) {
+      if (el.ownerSVGElement !== svg) continue;
+      const key = el.classList[0] || el.parentElement.classList[0];
+      if (key === 'g1' || key === 'g2') {
+        const map = svg.parentElement.dataset.map;
+        if (map === 'island' && key === 'g1') return 'sand';
+        return map === 'snow' ? 'snow' : 'grass';
+      }
+      if (layers[key]) return layers[key];
+    }
+  }
+
+  function texture(pattern, palette) {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = pattern.length;
+    const ctx = canvas.getContext('2d');
+    pattern.forEach((line, y) => {
+      for (let x = 0; x < line.length; x++) {
+        ctx.fillStyle = palette[line[x]];
+        ctx.fillRect(x, y, 1, 1);
+      }
+    });
+    return `url(${canvas.toDataURL()})`;
+  }
+
+  const faces = new Map();
   document.addEventListener('click', event => {
-    if (!event.target.matches('html, body, .px, main, .px-page, .px-stack, .px-tour')) return;
-    const top = document.querySelector('#top');
-    if (event.clientY < top.getBoundingClientRect().bottom) {
-      document.querySelector('.px-cloud').click();
+    if (!event.target.matches('html, body, .px, #top, main, .px-page, .px-stack, .px-tour')) return;
+    const { clientX: x, clientY: y } = event;
+    const material = materialAt(x, y);
+    if (!material) {
+      if (y < document.querySelector('#top').getBoundingClientRect().bottom) document.querySelector('.px-cloud').click();
       return;
     }
-    const x = Math.max(17,Math.min(innerWidth-17,event.clientX)), y = event.clientY;
-    burst(x,y,['#e6ba87','#985835','#5b3529','#95bc59'],{n:14,r:19});
+    const [pattern, colors, cap] = blocks[material], palette = colors.split(' ');
+    if (!faces.has(material)) {
+      const side = texture(pattern, palette);
+      faces.set(material, [side, cap ? texture(loam, cap.split(' ')) : side]);
+    }
+    const [side, top] = faces.get(material);
+    burst(x, y, palette, { n: 14, r: 19 });
     const tile = mk('div', 'px-soil px-secret');
-    tile.setAttribute('aria-hidden','true');
-    tile.style.left = x + 'px'; tile.style.top = Math.max(14,y-10) + 'px';
+    tile.dataset.material = material;
+    tile.setAttribute('aria-hidden', 'true');
+    tile.style.left = Math.max(22, Math.min(innerWidth-22, x)) + 'px';
+    tile.style.top = Math.max(22, y) + 'px';
+    tile.style.setProperty('--lift', Math.min(56, Math.max(0, y-25)) + 'px');
+    tile.style.setProperty('--side', side);
+    tile.style.setProperty('--cap', top);
+    tile.style.setProperty('--glow', palette.at(-1));
     const cube = mk('div');
-    for (let i=0;i<5;i++) cube.append(mk('i'));
+    for (let i = 0; i < 5; i++) cube.append(mk('i'));
     tile.append(cube); document.body.append(tile);
-    setTimeout(()=>tile.remove(),1350);
+    setTimeout(() => tile.remove(), 1400);
   });
 
   // ================= 1. 喂螃蟹 =================
@@ -368,17 +448,15 @@
     if (!Array.isArray(items)) return [];
     return [...new Set(items)].filter(i => Number.isInteger(i) && i >= 0 && i < dug && i < ITEMS.length).slice(0, 3);
   };
-  function recallTreasure(slot) {
-    if (reduced()) return;
+  function recallTreasure(slot, from) {
     const icon = slot?.querySelector('svg');
-    if (!icon) return;
-    const [x,y] = center(icon);
-    const dx = Math.min(150, innerWidth * .32) * (x > innerWidth / 2 ? -1 : 1);
-    const dy = y < 155 ? 60 : -90;
-    const flight = icon.animate({ transform: [
-      'translate(0,0) rotate(0deg)', `translate(${dx}px,${dy}px) rotate(270deg)`,
-      `translate(${dx*1.2}px,${dy*.4}px) rotate(450deg)`, 'translate(0,0) rotate(720deg)'
-    ] }, { duration:1050, easing:'ease-in-out' });
+    if (!icon || !from || reduced()) return;
+    const [x, y] = center(icon);
+    const dx = from[0] - x, dy = Math.max(-16, Math.min(innerHeight + 16, from[1])) - y;
+    const lift = Math.min(64, Math.hypot(dx, dy) * .18);
+    const flight = icon.animate([0, .25, .5, .75, 1].map(t => ({
+      transform: `translate(${dx*(1-t)}px,${dy*(1-t)-4*lift*t*(1-t)}px) rotate(${360*t}deg) scale(${1.25-.25*t})`
+    })), { duration:720, easing:'cubic-bezier(.35,0,.2,1)' });
     slot.classList.add('returning');
     flight.onfinish = () => {
       slot.classList.remove('returning');
@@ -389,15 +467,16 @@
     const display = placed();
     const it = ITEMS[i], showing = display.includes(i);
     if (!showing && display.length === 3) {
-      recallTreasure(document.querySelector('.px-slot[data-item="' + i + '"]'));
       say('展台满了，先点一件摆好的宝物收起来。');
       return;
     }
+    const source = showing && document.querySelectorAll('.px-plinth svg')[display.indexOf(i)];
+    const origin = source && center(source);
     lsSet('px-display', showing ? display.filter(n => n !== i) : display.concat(i));
     ['decor', 'exhibit', 'display-count', 'dig'].forEach(name => dash.draw(name));
     const slot = document.querySelector(`.px-slot[data-item="${i}"]`);
     slot?.focus({preventScroll:true});
-    recallTreasure(slot);
+    if (showing) recallTreasure(slot, origin);
     say(showing ? `${it[0]}已收回收藏柜。` : `${it[0]}摆在小屋旁边了！`);
   }
   dash.draw('exhibit', el => {
@@ -435,7 +514,7 @@
       }
       room.append(b);
     }
-    el.append(room, mk('p', 'px-phint', '点收藏柜里的宝物摆到小屋旁，再点一次就能收起。'));
+    el.append(room, mk('p', 'px-phint', '点收藏柜里的宝物摆到家园，再点展台或原来的格子，让它飞回收藏柜。'));
   });
   // where the latest day stands on the way to the next treasure
   const nextLine = (fl) => {
@@ -447,48 +526,76 @@
   };
   let popIdx = -1;
   let chime;
-  function strike() {
-    const tip = document.querySelector('.px-sky .explorer .pick');
-    if (!tip) return;
-    if (!reduced()) {
-      const [x,y] = center(tip);
-      const ring = mk('span', 'px-impact px-secret');
-      ring.style.left = x + 'px'; ring.style.top = y + 'px';
-      document.body.append(ring);
-      for (let i=0;i<14;i++) {
-        const ray = mk('i');
-        ray.style.transform = `rotate(${i*360/14}deg) translateX(${11+i%3*3}px)`;
-        ring.append(ray);
-      }
-      setTimeout(() => ring.remove(),700);
-    }
+  function ringSteel(beats) {
     if (!window.AudioContext) return;
     try {
       chime ||= new AudioContext();
-      if (chime.state === 'suspended') chime.resume().catch(()=>{});
-      const t = chime.currentTime;
-      for (const hz of [1210,1830,3190]) {
-        const note = chime.createOscillator(), level = chime.createGain();
-        note.frequency.value = hz;
-        level.gain.setValueAtTime(.001,t);
-        level.gain.exponentialRampToValueAtTime(.025,t+.007);
-        level.gain.exponentialRampToValueAtTime(.0001,t+.32);
-        note.connect(level); level.connect(chime.destination);
-        note.start(t); note.stop(t+.34);
-      }
+      if (chime.state === 'suspended') chime.resume().catch(() => {});
+      const start = chime.currentTime;
+      beats.forEach((ms, i) => {
+        const t = start + ms / 1000, block = i > 1;
+        const pitch = [1030, 1320, 1550, 1850][i], tail = block ? .34 : .18;
+        for (const ratio of [1, 1.52, 2.63]) {
+          const note = chime.createOscillator(), level = chime.createGain();
+          note.frequency.setValueAtTime(pitch * ratio * (block ? 1.04 : 1.7), t);
+          note.frequency.exponentialRampToValueAtTime(pitch * ratio, t + (block ? .012 : .09));
+          level.gain.setValueAtTime(.0001, t);
+          level.gain.exponentialRampToValueAtTime((block ? .043 : .034) / ratio, t+.005);
+          level.gain.exponentialRampToValueAtTime(.0001, t+tail);
+          note.connect(level); level.connect(chime.destination);
+          note.start(t); note.stop(t+tail+.01);
+        }
+      });
     } catch {}
+  }
+  function strike(explorer) {
+    if (explorer.classList.contains('performing')) return;
+    const beats = [320, 700, 1120, 1500];
+    explorer.classList.add('performing');
+    if (!reduced()) {
+      const slash = '<path fill="#64d9ff" d="M9 -2Q27 9 11 26Q32 10 9 -2"/><path fill="#f5ffff" d="M11 1Q23 11 8 24Q27 13 11 1"/>';
+      const sparks = '<circle r="6" stroke="#ffae36" stroke-width=".7" fill="none"/>' +
+        '<path fill="#ffaf27" d="M-1-2L-6-8L0-3L4-10L2-2L12-4L4 0L10 7L2 3L-1 9L-2 3L-8 5L-4 0L-8-2Z"/>' +
+        '<path fill="#fffbd5" d="M-1-1L0-7L1-1L9 0L1 1L0 6L-1 1L-5 0Z"/>';
+      digBtn.innerHTML = `<svg class="px-duel" viewBox="-4 0 15 19" aria-hidden="true">
+        <g class="px-pose">
+          <g transform="translate(3 12)"><g class="px-blade">
+            <path fill="#28213d" d="M-3-1H2V-3H4V-1H14V-2H17V0H15V1H4V3H2V1H-3Z"/>
+            <path fill="#7bdcff" d="M4-1H14V-2H17V-1H15V0H4Z"/>
+            <path fill="#fff" d="M4 0H15V1H4Z"/><path fill="#ffc139" d="M2-2H3V2H2Z"/>
+            <path fill="#ffccaa" d="M-1-1H1V1H-1Z"/>
+          </g></g>
+        </g>
+        <g class="px-slice" style="animation-delay:${beats[0]}ms">${slash}</g>
+        <g transform="translate(0 24) scale(1 -1)"><g class="px-slice" style="animation-delay:${beats[1]}ms">${slash}</g></g>
+        <g transform="translate(10 5)"><g class="px-clash" style="animation-delay:${beats[2]}ms">${sparks}</g></g>
+        <g transform="translate(13 7)"><g class="px-clash" style="animation-delay:${beats[3]}ms">${sparks}</g></g>
+      </svg>`;
+      digBtn.querySelector('.px-pose').prepend(explorer.querySelector('.px-miner').cloneNode(true));
+    }
+    ringSteel(beats);
+    setTimeout(() => {
+      digBtn.replaceChildren();
+      explorer.classList.remove('performing');
+    }, 2000);
   }
   const doDig = (from) => {
     const exg = document.querySelector('.px-sky .explorer');
-    if (exg && !reduced()) { exg.classList.remove('digging'); void exg.getBoundingClientRect(); exg.classList.add('digging'); clearTimeout(exg.timer); exg.timer = setTimeout(() => exg.classList.remove('digging'), 1500); }
-    if (from === digBtn) strike();
+    if (exg && from === digBtn) strike(exg);
+    else if (exg && !reduced()) {
+      exg.classList.remove('digging');
+      void exg.getBoundingClientRect();
+      exg.classList.add('digging');
+      clearTimeout(exg.timer);
+      exg.timer = setTimeout(() => exg.classList.remove('digging'), 1500);
+    }
     const s = digStats();
     if (s.left <= 0) { say(s.earned ? `地下的宝物都挖完啦。哪天全天不超过 ${fmt(T.kcalHi)} 千卡，地底会再埋一件` : `地下还没有宝物。哪天全天不超过 ${fmt(T.kcalHi)} 千卡，就会埋下第一件`); return; }
     const idx = s.dug, it = ITEMS[idx % ITEMS.length], round = Math.floor(idx / ITEMS.length);
     lsSet('px-dug', s.dug + 1); popIdx = idx % ITEMS.length;
     const ex = document.querySelector('.px-sky .explorer .sway');
     const p = ex && ex.getBoundingClientRect().width ? center(ex) : from ? center(from) : null;
-    if (p) burst(p[0], p[1]);
+    if (p && from !== digBtn) burst(p[0], p[1]);
     dash.draw('dig'); dash.draw('dig-count'); dash.draw('remaining');
     if (from?.matches('.px-dighead button, .px-slot')) {
       const slot = document.querySelector('.px-slot.pop');

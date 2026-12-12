@@ -48,10 +48,21 @@ svg{display:block;shape-rendering:crispEdges}
 .gold-leaves rect:nth-child(3n){animation-delay:1.35s}
 .gold-leaves rect:nth-child(even){animation-delay:1.05s;scale:-1 1;transform-box:fill-box;transform-origin:center}
 @keyframes fall-leaf{0%{opacity:0}10%,75%{opacity:1}35%{transform:translate(9px,13px)}65%{transform:translate(-3px,23px)}100%{transform:translate(11px,46px);opacity:0}}
-.px-nimbus{position:absolute;top:39%;left:50%;translate:-50%;width:clamp(62px,15vw,92px);filter:drop-shadow(0 3px #af652890);animation:cross-sky 2.3s steps(85) both}
-.px-nimbus svg{width:100%}
+.px-nimbus{position:absolute;inset:0;overflow:hidden;z-index:3;pointer-events:none}
+.px-nimbus svg{position:absolute;top:50%;left:60%;translate:-50% -50%;width:clamp(110px,18vw,158px);filter:drop-shadow(0 2px 1px #6f354972);animation:cross-sky 3s steps(134) both}
+.px-scarf{transform-origin:34px 19px;animation:scarf .21s steps(2) infinite alternate}
+.px-rider{animation:cloud-bob .39s steps(2) infinite alternate}
+.px-stardust{animation:cloud-spark .31s steps(3) infinite alternate}
+@keyframes scarf{to{transform:rotate(-13deg)}}
+@keyframes cloud-bob{to{transform:translateY(-1px)}}
+@keyframes cloud-spark{to{opacity:.25;transform:translate(-4px,-1px)}}
 @keyframes rise-tree{0%{transform:scale(.1);opacity:.4}22%,80%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1.04)}}
-@keyframes cross-sky{0%{left:-10%;transform:translateY(4px)}35%{left:32%;transform:translateY(-7px)}62%{left:66%;transform:translateY(2px)}100%{left:115%;transform:translateY(-15px)}}
+@keyframes cross-sky{
+  0%{left:-82px;transform:translateY(16px)}
+  34%{left:33%;transform:translateY(-3px)}
+  63%{left:62%;transform:translateY(6px)}
+  100%{left:calc(100% + 82px);transform:translateY(-26px)}
+}
 @media (max-width:980px){
   .px-cloud{top:10px;right:153px;width:46px}
   .px-goldtree{left:72%}
@@ -59,7 +70,7 @@ svg{display:block;shape-rendering:crispEdges}
 @media (max-width:800px){
   .px-cloud{right:121px}
   .px-goldtree{left:64%;height:90%}
-  .px-nimbus{top:43%}
+  .px-nimbus svg{top:46%}
 }
 @media (max-width:400px){
   .px-cloud{right:116px;width:39px;top:2px;height:36px}
@@ -363,8 +374,9 @@ body:has(.px-lit) .px-bonfire .px-flame{animation-duration:.22s}
 .px-sky.t-night .shoot,.px-sky.t-dusk .shoot{animation:pxshoot 9s steps(24) infinite}
 @keyframes pxshoot{0%,84%{opacity:0;transform:translate(0,0)}85%{opacity:1}97%{opacity:1;transform:translate(120px,40px)}100%{opacity:0;transform:translate(130px,43px)}}
 .px-sky .winch{fill:#ab5236}.px-sky .wheel{fill:#5f574f}.px-sky .rope{fill:#e0b088}
-.px-sky .skin{fill:#ffccaa}.px-sky .suit{fill:#29adff}.px-sky .strap{fill:#1d2b53}.px-sky .hat{fill:#ffec27}.px-sky .lamp2{fill:#fff1e8}.px-sky .pant{fill:#1d2b53}.px-sky .boot{fill:#ab5236}
-.px-sky .explorer .eye{fill:#000}
+.px-miner .skin{fill:#ffccaa}.px-miner .suit{fill:#29adff}.px-miner .strap{fill:#1d2b53}.px-miner .hat{fill:#ffec27}.px-miner .lamp2{fill:#fff1e8}.px-miner .pant{fill:#1d2b53}.px-miner .boot{fill:#ab5236}
+.px-miner .eye{fill:#000}
+@media (prefers-reduced-motion:no-preference){.px-sky .explorer.performing .sway{visibility:hidden}}
 .px-sky .pkh{fill:#ab5236}.px-sky .pkm{fill:#c2c3c7}.px-sky .pkt{fill:#fff1e8}
 .px-sky .pick{transform-box:fill-box;transform-origin:0% 100%}
 .px-sky .explorer.digging .pick{animation:pxpick .36s steps(3) 4}
