@@ -384,7 +384,10 @@
     ['钻石', 'dia', '#29adff', '#c7f0ff', '#fff1e8', '熔岩', '最深处的宝贝，坚持的奖励']
   ];
   const itemSvg = (it) => sprite(SH[it[1]], { X: it[2], Y: it[3], Z: it[4] }, 4);
-  const digStats = () => { const fl = A.dayFlags(); const earned = fl.filter(f => f.inK).length; const dug = Math.min(lsGet('px-dug', 0) || 0, earned); return { earned, dug, left: earned - dug, fl }; };
+  // treasure threshold: PX_T.dig if set, otherwise 100 kcal above kcalHi (a little looser than 控卡成功)
+  const DIG = () => (Number.isFinite(T.dig) ? T.dig : T.kcalHi + 100);
+  const digOK = (f) => !!f.closed && isFinite(f.k) && f.k <= DIG();
+  const digStats = () => { const fl = A.dayFlags(); const earned = fl.filter(digOK).length; const dug = Math.min(lsGet('px-dug', 0) || 0, earned); return { earned, dug, left: earned - dug, fl }; };
   const CHEST = sprite(['.KKKKKKKK.', 'KOOOOOOOOK', 'KONNNNNNOK', 'KKKKYYKKKK', 'KNNNYYNNNK', 'KNNNNNNNNK', 'KOOOOOOOOK', 'KKKKKKKKKK'], { K: '#000', O: '#ffa300', N: '#ab5236', Y: '#ffec27' }, 3);
   const ICONS = {
     book: ['..KKKKKKKKK.', '.KBBBBBBBAK.', '.KVWWWWWBVK.', '.KVWWWWWBVK.', '.KVBBBBBBVK.', '.KVBYYYBBVK.', '.KVBBBBBBVK.', '.KVBBBBBBVK.', '.KKKKKKKKKK.', '.KWWWWWWWMK.', '..KKKKRRKKK.', '......RR....'],
@@ -546,11 +549,11 @@
   });
   // where the latest day stands on the way to the next treasure
   const nextLine = (fl) => {
-    const f = fl[fl.length - 1]; if (!f) return '记下第一天的三餐，热量不超过 ' + fmt(T.kcalHi) + ' 千卡，就会埋下第一件。';
+    const f = fl[fl.length - 1], L = DIG(); if (!f) return '记下第一天的三餐，热量不超过 ' + fmt(L) + ' 千卡，就会埋下第一件。';
     const day = md(f.date);
-    if (!f.closed) return `${day} 还没吃完：晚饭记上后，全天热量不超过 ${fmt(T.kcalHi)} 千卡，就再埋一件` + (isFinite(f.k) ? `（现在 ${fmt(f.k)}，还有 ${fmt(Math.max(0, T.kcalHi - f.k))} 的余量）。` : '。');
-    if (f.inK) return `${day} 达标，已经埋下一件了 ✓`;
-    return `${day} 超了 ${fmt(Math.round(f.k - T.kcalHi))} 千卡，这天没有宝物。下一天热量不超过 ${fmt(T.kcalHi)} 就能再埋一件。`;
+    if (!f.closed) return `${day} 还没吃完：晚饭记上后，全天热量不超过 ${fmt(L)} 千卡，就再埋一件` + (isFinite(f.k) ? `（现在 ${fmt(f.k)}，还有 ${fmt(Math.max(0, L - f.k))} 的余量）。` : '。');
+    if (digOK(f)) return `${day} 不超过 ${fmt(L)} 千卡，已经埋下一件了 ✓`;
+    return `${day} 超了 ${fmt(Math.round(f.k - L))} 千卡，这天没有宝物。下一天热量不超过 ${fmt(L)} 就能再埋一件。`;
   };
   let popIdx = -1;
   let chime;
@@ -618,7 +621,7 @@
       exg.timer = setTimeout(() => exg.classList.remove('digging'), 1500);
     }
     const s = digStats();
-    if (s.left <= 0) { say(s.earned ? `地下的宝物都挖完啦。哪天全天不超过 ${fmt(T.kcalHi)} 千卡，地底会再埋一件` : `地下还没有宝物。哪天全天不超过 ${fmt(T.kcalHi)} 千卡，就会埋下第一件`); return; }
+    if (s.left <= 0) { say(s.earned ? `地下的宝物都挖完啦。哪天全天不超过 ${fmt(DIG())} 千卡，地底会再埋一件` : `地下还没有宝物。哪天全天不超过 ${fmt(DIG())} 千卡，就会埋下第一件`); return; }
     const idx = s.dug, it = ITEMS[idx % ITEMS.length], round = Math.floor(idx / ITEMS.length);
     lsSet('px-dug', s.dug + 1); popIdx = idx % ITEMS.length;
     const ex = document.querySelector('.px-sky .explorer .sway');
@@ -678,7 +681,7 @@
       shelf.append(sl);
     });
     popIdx = -1; el.append(shelf);
-    el.append(mk('p', 'px-phint', `记录完晚餐且全天热量不超过 ${fmt(T.kcalHi)} 千卡，就会多一件宝物。收藏和摆放保存在这台设备。`));
+    el.append(mk('p', 'px-phint', `记录完晚餐且全天热量不超过 ${fmt(DIG())} 千卡，就会多一件宝物。收藏和摆放保存在这台设备。`));
   });
   // a tap target over the explorer on the rope (only where it sits in the empty edge, so it covers no panel)
   const digBtn = mk('button', 'px-digbtn'); digBtn.type = 'button'; digBtn.hidden = true; digBtn.setAttribute('aria-label', '点小人，派他下去挖宝');
