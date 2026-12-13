@@ -422,6 +422,22 @@ window.PX_STATE = { page: 'day', rv: 'day' };
 
   // ---------- game layer: day flags, level, achievements, review ----------
   // A day counts toward calorie/protein goals once it is "closed": it's in the past, or dinner has been logged.
+  // Graded daily score (out of 100): each item loses points smoothly the further it is from target.
+  // 热量 40 分：在上限内满分，超出按 exp(-(超出/250)²) 衰减（超 100 约 34 分，超 200 约 21 分，超 300 约 10 分）；
+  //   低于区间下限按 exp(-(差值/500)²) 衰减，吃少的扣分比吃多的轻。
+  // 蛋白质 20 分：达到目标 90% 满分，50% 以下 0 分，中间平滑过渡。
+  // 入睡 20 分：比理想入睡时间（或 PX_SLEEP_PLAN 里当晚的计划）每晚一点就少一点，晚 1 小时约 13 分，晚 2 小时约 3 分。
+  // 睡眠时长 20 分：比目标少 1 小时约 13 分，少 2 小时约 3 分。
+  const fade = (x, s) => Math.exp(-(x / s) * (x / s));
+  const bedTarget = ds => { // a row's bedtime belongs to the night before its date
+    const d = D(ds); d.setUTCDate(d.getUTCDate() - 1); const night = iso(d); let h = BEDH;
+    (window.PX_SLEEP_PLAN || []).forEach(x => { if (night >= x[0]) h = toH(x[1], false); });
+    return h;
+  };
+  const ptsK = k => k > T.kcalHi ? 40 * fade(k - T.kcalHi, 250) : k < T.kcalLo ? 40 * fade(T.kcalLo - k, 500) : 40;
+  const ptsP = p => { const r = p / T.protein; if (r >= 0.9) return 20; if (r <= 0.5) return 0; const t = (r - 0.5) / 0.4; return 20 * t * t * (3 - 2 * t); };
+  const ptsE = (b, ds) => 20 * fade(Math.max(0, b - bedTarget(ds)), 1.5);
+  const ptsS = sh => 20 * fade(Math.max(0, T.sleep - sh), 1.5);
   const dayFlags = () => {
     const all = rows().slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
     const dinners = new Set(mealRows().filter(m => m.meal === 'dinner').map(m => m.date));
@@ -431,7 +447,9 @@ window.PX_STATE = { page: 'day', rv: 'day' };
       const closed = isFinite(k) && (ds < now || dinners.has(ds));
       return { date: ds, k, p, sh, logged: isFinite(k), hasBed: isFinite(b), closed,
         inK: closed && k <= T.kcalHi, pOK: closed && isFinite(p) && p >= proteinMin,
-        early: isFinite(b) && b <= BEDH, slept7: isFinite(sh) && sh >= T.sleep };
+        early: isFinite(b) && b <= BEDH, slept7: isFinite(sh) && sh >= T.sleep,
+        sk: closed ? ptsK(k) : NaN, sp: closed && isFinite(p) ? ptsP(p) : NaN,
+        se: isFinite(b) ? ptsE(b, ds) : NaN, ss: isFinite(sh) ? ptsS(sh) : NaN };
     });
   };
   const streak = (fl, key) => { let best = 0, cur = 0, prev = null;
@@ -553,11 +571,14 @@ window.PX_STATE = { page: 'day', rv: 'day' };
     const span = Math.max(1, Math.round((D(end) - D(from)) / 864e5) + 1);
     const closed = fl.filter(f => f.closed), logged = fl.filter(f => f.logged), slp = fl.filter(f => isFinite(f.sh)), bed = fl.filter(f => f.hasBed);
     const avg = (arr, k) => arr.length ? arr.reduce((t, f) => t + f[k], 0) / arr.length : NaN;
-    const rate = (arr, k) => arr.length ? arr.filter(f => f[k]).length / arr.length : 0;
+    // each item is averaged over the days that have it, so a week score is the mean of its daily scores
+    const pts = (arr, k) => arr.length ? arr.reduce((t, f) => t + (isFinite(f[k]) ? f[k] : 0), 0) / arr.length : 0;
+    const parts = [['热量', pts(closed, 'sk'), 40], ['蛋白', pts(closed, 'sp'), 20], ['入睡', pts(bed, 'se'), 20], ['时长', pts(slp, 'ss'), 20]];
+    const partsText = parts.map(([n, v, m]) => `${n} ${Math.round(v)}/${m}`).join('，');
     const box = mk('div', 'px-rev');
     let grade = '?', gcol = '#5f574f', score = NaN;
     if (closed.length && (!single || (bed.length && slp.length && isFinite(closed[0].p)))) {
-      score = rate(closed, 'inK') * 40 + rate(closed, 'pOK') * 20 + rate(bed, 'early') * 20 + rate(slp, 'slept7') * 20;
+      score = parts.reduce((t, x) => t + x[1], 0);
       [[90, 'S', '#ffa300'], [75, 'A', '#00e436'], [60, 'B', '#29adff'], [40, 'C', '#83769c'], [-1, 'D', '#ff004d']].some(([t, g, c]) => { if (score >= t) { grade = g; gcol = c; return true; } return false; });
     }
     const gd = mk('div', 'px-grade'); gd.style.background = gcol; gd.append(document.createTextNode(grade), mk('small', null, isFinite(score) ? Math.round(score) + ' 分' : '待结算'));
@@ -567,11 +588,13 @@ window.PX_STATE = { page: 'day', rv: 'day' };
     box.append(gd, dl); el.append(box);
     if (single) {
       const tip = dayReport(s, fl[0], add);
+      if (isFinite(score)) add('各项得分', partsText);
       dl.append(mk('div', 'px-rtip', tip));
       return;
     }
     add('范围', label);
     add('打卡', `${logged.length} / ${span} 天`);
+    if (isFinite(score)) add('各项均分', partsText);
     add('平均热量', closed.length ? fmt(Math.round(avg(closed, 'k'))) + ' 千卡' : '—');
     add('热量达标', closed.length ? `${closed.filter(f => f.inK).length} / ${closed.length} 天` : '—');
     const withProtein = closed.filter(f => isFinite(f.p));
@@ -581,7 +604,8 @@ window.PX_STATE = { page: 'day', rv: 'day' };
     if (closed.length >= 2) { const best = closed.slice().sort((p, q) => Math.abs(p.k - MID) - Math.abs(q.k - MID))[0]; add('最稳一天', `${+best.date.slice(5, 7)}/${+best.date.slice(8)}，${fmt(best.k)} 千卡`); }
     let tip = '这段时间还没有吃完一整天的记录，晚饭记上就会结算。';
     if (closed.length) {
-      const w = [['inK', rate(closed, 'inK'), '热量是最大短板：主食减到一拳，油炸和含糖饮料先停。'], ['pOK', rate(closed, 'pOK'), '蛋白质常常不够：每餐加一份蛋、奶、豆腐或瘦肉。'], ['early', bed.length ? rate(bed, 'early') : 1, `睡得太晚：先把入睡提前一点，手机 ${BED} 放远。`], ['slept7', slp.length ? rate(slp, 'slept7') : 1, `睡不够 ${T.sleep} 小时：晚睡就别早起太多，午间补 20 分钟。`]].sort((p, q) => p[1] - q[1])[0];
+      const ratio = i => parts[i][1] / parts[i][2];
+      const w = [['inK', ratio(0), '热量是最大短板：主食减到一拳，油炸和含糖饮料先停。'], ['pOK', ratio(1), '蛋白质常常不够：每餐加一份蛋、奶、豆腐或瘦肉。'], ['early', bed.length ? ratio(2) : 1, `睡得太晚：先把入睡提前一点，手机 ${BED} 放远。`], ['slept7', slp.length ? ratio(3) : 1, `睡不够 ${T.sleep} 小时：晚睡就别早起太多，午间补 20 分钟。`]].sort((p, q) => p[1] - q[1])[0];
       tip = w[1] >= 0.8 ? '各项都不错，保持这个节奏就行。' : w[2];
     }
     dl.append(mk('div', 'px-rtip', tip));
