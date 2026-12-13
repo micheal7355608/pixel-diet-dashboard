@@ -574,11 +574,13 @@ window.PX_STATE = { page: 'day', rv: 'day' };
     // each item is averaged over the days that have it, so a week score is the mean of its daily scores
     const pts = (arr, k) => arr.length ? arr.reduce((t, f) => t + (isFinite(f[k]) ? f[k] : 0), 0) / arr.length : 0;
     const parts = [['热量', pts(closed, 'sk'), 40], ['蛋白', pts(closed, 'sp'), 20], ['入睡', pts(bed, 'se'), 20], ['时长', pts(slp, 'ss'), 20]];
-    const partsText = parts.map(([n, v, m]) => `${n} ${Math.round(v)}/${m}`).join('，');
+    const pr = parts.map(x => Math.round(x[1])); // the total is the sum of the shown item scores, so they always add up
+    const partLine = (i, j) => `${parts[i][0]} ${pr[i]}/${parts[i][2]}，${parts[j][0]} ${pr[j]}/${parts[j][2]}`;
+    const addParts = (add, what) => { add('饮食' + what, partLine(0, 1)); add('睡眠' + what, partLine(2, 3)); };
     const box = mk('div', 'px-rev');
     let grade = '?', gcol = '#5f574f', score = NaN;
     if (closed.length && (!single || (bed.length && slp.length && isFinite(closed[0].p)))) {
-      score = parts.reduce((t, x) => t + x[1], 0);
+      score = pr.reduce((t, x) => t + x, 0);
       [[90, 'S', '#ffa300'], [75, 'A', '#00e436'], [60, 'B', '#29adff'], [40, 'C', '#83769c'], [-1, 'D', '#ff004d']].some(([t, g, c]) => { if (score >= t) { grade = g; gcol = c; return true; } return false; });
     }
     const gd = mk('div', 'px-grade'); gd.style.background = gcol; gd.append(document.createTextNode(grade), mk('small', null, isFinite(score) ? Math.round(score) + ' 分' : '待结算'));
@@ -588,13 +590,13 @@ window.PX_STATE = { page: 'day', rv: 'day' };
     box.append(gd, dl); el.append(box);
     if (single) {
       const tip = dayReport(s, fl[0], add);
-      if (isFinite(score)) add('各项得分', partsText);
+      if (isFinite(score)) addParts(add, '得分');
       dl.append(mk('div', 'px-rtip', tip));
       return;
     }
     add('范围', label);
     add('打卡', `${logged.length} / ${span} 天`);
-    if (isFinite(score)) add('各项均分', partsText);
+    if (isFinite(score)) addParts(add, '均分');
     add('平均热量', closed.length ? fmt(Math.round(avg(closed, 'k'))) + ' 千卡' : '—');
     add('热量达标', closed.length ? `${closed.filter(f => f.inK).length} / ${closed.length} 天` : '—');
     const withProtein = closed.filter(f => isFinite(f.p));
