@@ -413,6 +413,7 @@ body:has(.px-lit) .px-bonfire .px-flame{animation-duration:.22s}
 .px-rev{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:start}
 .px-grade{width:94px;display:grid;place-items:center;border:3px solid var(--ink);box-shadow:3px 3px var(--ink);font:64px/1 var(--pixel);color:var(--ink);padding:4px}
 .px-grade small{font:700 13px/1.6 system-ui}
+.px-grade[data-len="2"]{font-size:44px}.px-grade[data-len="3"]{font-size:30px}
 .px-rl{display:grid;grid-template-columns:1fr auto;gap:4px 8px;font-size:14px}
 .px-rl dt{color:var(--ink2)}
 .px-rl dd{margin:0;font-weight:700;text-align:right}
@@ -515,6 +516,7 @@ body:has(.px-lit) .px-bonfire .px-flame{animation-duration:.22s}
   .px-a b{font-size:13px}
   .px-rev{gap:10px}
   .px-grade{width:68px;font-size:48px}
+  .px-grade[data-len="2"]{font-size:32px}.px-grade[data-len="3"]{font-size:22px}
   .px-rl{font-size:13px}
 }
 @media (max-width:480px){

@@ -425,7 +425,7 @@ window.PX_STATE = { page: 'day', rv: 'day' };
   // Graded daily score (out of 100): each item loses points smoothly the further it is from target.
   // 热量 40 分：在上限内满分，超出按 exp(-(超出/250)²) 衰减（超 100 约 34 分，超 200 约 21 分，超 300 约 10 分）；
   //   低于区间下限按 exp(-(差值/500)²) 衰减，吃少的扣分比吃多的轻。
-  // 蛋白质 20 分：达到目标 90% 满分，50% 以下 0 分，中间平滑过渡。
+  // 蛋白质 20 分：吃满目标才满分，50% 以下 0 分，中间平滑过渡（90% 约 19 分，75% 约 10 分）。
   // 入睡 20 分：比理想入睡时间（或 PX_SLEEP_PLAN 里当晚的计划）每晚一点就少一点，晚 1 小时约 13 分，晚 2 小时约 3 分。
   // 睡眠时长 20 分：比目标少 1 小时约 13 分，少 2 小时约 3 分。
   const fade = (x, s) => Math.exp(-(x / s) * (x / s));
@@ -435,7 +435,7 @@ window.PX_STATE = { page: 'day', rv: 'day' };
     return h;
   };
   const ptsK = k => k > T.kcalHi ? 40 * fade(k - T.kcalHi, 250) : k < T.kcalLo ? 40 * fade(T.kcalLo - k, 500) : 40;
-  const ptsP = p => { const r = p / T.protein; if (r >= 0.9) return 20; if (r <= 0.5) return 0; const t = (r - 0.5) / 0.4; return 20 * t * t * (3 - 2 * t); };
+  const ptsP = p => { const r = p / T.protein; if (r >= 1) return 20; if (r <= 0.5) return 0; const t = (r - 0.5) / 0.5; return 20 * t * t * (3 - 2 * t); };
   const ptsE = (b, ds) => 20 * fade(Math.max(0, b - bedTarget(ds)), 1.5);
   const ptsS = sh => 20 * fade(Math.max(0, T.sleep - sh), 1.5);
   const dayFlags = () => {
@@ -450,13 +450,13 @@ window.PX_STATE = { page: 'day', rv: 'day' };
         early: isFinite(b) && b <= BEDH, slept7: isFinite(sh) && sh >= T.sleep,
         sk: closed ? ptsK(k) : NaN, sp: closed && isFinite(p) ? ptsP(p) : NaN,
         se: isFinite(b) ? ptsE(b, ds) : NaN, ss: isFinite(sh) ? ptsS(sh) : NaN };
-    });
+    }).map(f => Object.assign(f, { perfect: f.sk === 40 && f.sp === 20 && f.se === 20 && f.ss === 20 })); // SSS：四项全满分
   };
   const streak = (fl, key) => { let best = 0, cur = 0, prev = null;
     fl.forEach(f => { if (f[key]) { const nx = prev ? (() => { const d = D(prev); d.setUTCDate(d.getUTCDate() + 1); return iso(d); })() : null; cur = (prev && nx === f.date) ? cur + 1 : 1; prev = f.date; best = Math.max(best, cur); } else { cur = 0; prev = null; } });
     return best; };
   const count = (fl, key) => fl.filter(f => f[key]).length;
-  const xpOf = (fl) => fl.reduce((s, f) => s + (f.logged ? 10 : 5) + (f.inK ? 20 : 0) + (f.pOK ? 10 : 0) + (f.early ? 15 : 0) + (f.slept7 ? 10 : 0), 0);
+  const xpOf = (fl) => fl.reduce((s, f) => s + (f.logged ? 10 : 5) + (f.inK ? 20 : 0) + (f.pOK ? 10 : 0) + (f.early ? 15 : 0) + (f.slept7 ? 10 : 0) + (f.perfect ? 10 : 0), 0);
   const LV = ['新手村村民', '见习冒险者', '自律剑士', '控卡骑士', '作息大师', '传说勇者'];
 
   dash.draw('level', (el) => {
@@ -468,7 +468,7 @@ window.PX_STATE = { page: 'day', rv: 'day' };
     const name = mk('span', 'px-lvname');
     name.append(mk('span', null, LV[Math.min(lv - 1, LV.length - 1)] + ' · '), document.createTextNode(inLv + '/100 XP'));
     el.append(bar, name);
-    el.title = `经验来源：记录一天 +10，热量达标 +20，蛋白质达到目标的 90% +10，${BED} 前睡 +15，睡够 ${T.sleep} 小时 +10，每日挑战 +15`;
+    el.title = `经验来源：记录一天 +10，热量达标 +20，蛋白质达到目标的 90% +10，${BED} 前睡 +15，睡够 ${T.sleep} 小时 +10，SSS 满分日再 +10，每日挑战 +15`;
   });
 
   const ACH = [
@@ -483,7 +483,8 @@ window.PX_STATE = { page: 'day', rv: 'day' };
     ['☀', '#ffec27', '早睡鸟', `${BED} 前睡一次`, fl => [count(fl, 'early'), 1]],
     ['♪', '#00e436', '早睡一周', `连续 7 晚 ${BED} 前睡`, fl => [streak(fl, 'early'), 7]],
     ['+', '#29adff', '满血复活', `睡够 ${T.sleep} 小时`, fl => [count(fl, 'slept7'), 1]],
-    ['♛', '#ffa300', '完美一天', '控卡、蛋白质、早睡同一天全达成', fl => [fl.filter(f => f.inK && f.pOK && f.early).length, 1]]
+    ['♛', '#ffa300', '完美一天', '控卡、蛋白质、早睡同一天全达成', fl => [fl.filter(f => f.inK && f.pOK && f.early).length, 1]],
+    ['✦', '#ff77a8', '满分一天', '拿到一次 SSS：热量、蛋白质、入睡、时长四项全满分', fl => [count(fl, 'perfect'), 1]]
   ];
   const earned = fl => ACH.filter(([, , , , score]) => {
     const [count, goal] = score(fl);
@@ -581,9 +582,11 @@ window.PX_STATE = { page: 'day', rv: 'day' };
     let grade = '?', gcol = '#5f574f', score = NaN;
     if (closed.length && (!single || (bed.length && slp.length && isFinite(closed[0].p)))) {
       score = pr.reduce((t, x) => t + x, 0);
-      [[90, 'S', '#ffa300'], [75, 'A', '#00e436'], [60, 'B', '#29adff'], [40, 'C', '#83769c'], [-1, 'D', '#ff004d']].some(([t, g, c]) => { if (score >= t) { grade = g; gcol = c; return true; } return false; });
+      // SSS only when every item is exactly full (for a week or month: every day); a total that merely rounds to 100 shows as 99
+      if (score >= 100 && !parts.every(x => x[1] === x[2])) score = 99;
+      [[100, 'SSS', '#ff77a8'], [95, 'SS', '#ffec27'], [90, 'S', '#ffa300'], [75, 'A', '#00e436'], [60, 'B', '#29adff'], [40, 'C', '#83769c'], [-1, 'D', '#ff004d']].some(([t, g, c]) => { if (score >= t) { grade = g; gcol = c; return true; } return false; });
     }
-    const gd = mk('div', 'px-grade'); gd.style.background = gcol; gd.append(document.createTextNode(grade), mk('small', null, isFinite(score) ? Math.round(score) + ' 分' : '待结算'));
+    const gd = mk('div', 'px-grade'); gd.style.background = gcol; gd.dataset.len = grade.length; gd.append(document.createTextNode(grade), mk('small', null, isFinite(score) ? Math.round(score) + ' 分' : '待结算'));
     gd.setAttribute('aria-label', isFinite(score) ? '评级 ' + grade : '待结算');
     const dl = mk('dl', 'px-rl');
     const add = (k, v) => dl.append(mk('dt', null, k), mk('dd', null, v));
